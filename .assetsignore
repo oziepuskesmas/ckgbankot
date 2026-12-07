@@ -1,10 +1,17 @@
 _worker.js
+db-adapter.js
+package.json
+package-lock.json
 wrangler.toml
 .assetsignore
+.dev.vars
 .git
 .github
 node_modules
+scripts
 schema.sql
+schema_supabase.sql
+backup_d1.sql
 Rusak
 functions
 *.md

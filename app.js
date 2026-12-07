@@ -545,7 +545,7 @@ async function fetchCloudRecords() {
             try { localStorage.setItem('ckg_records', JSON.stringify(records)); } catch (_) { }
           }, 100);
 
-          updateCloudSyncPill(true, `D1 Online (${records.length} Rec)`);
+          updateCloudSyncPill(true, `Supabase Online (${records.length} Rec)`);
 
           // Only trigger UI re-render if data count changed or on initial load
           if (prevLen !== records.length || prevLen === 0) {
@@ -557,7 +557,7 @@ async function fetchCloudRecords() {
           // Push local records to D1 if D1 is currently empty (but NOT after intentional delete)
           syncRecordsToCloud(records);
         } else {
-          updateCloudSyncPill(true, 'D1 Online (0 Rec)');
+          updateCloudSyncPill(true, 'Supabase Online (0 Rec)');
         }
       }
     }
@@ -579,7 +579,7 @@ async function syncRecordsToCloud(dataToSync) {
         body: JSON.stringify(chunk)
       });
     }
-    updateCloudSyncPill(true, `D1 Online (${dataToSync.length} Rec)`);
+    updateCloudSyncPill(true, `Supabase Online (${dataToSync.length} Rec)`);
   } catch (e) {
     console.log('Failed to sync CKG records to cloud D1:', e);
     updateCloudSyncPill(true, `D1 Active`);
@@ -833,7 +833,8 @@ function handleLogin(e) {
     return;
   }
 
-  const hasPass = Boolean(user.has_password || (user.password && user.password.trim() !== ''));
+  const isPrivilegedRole = userRole.includes('admin') || userRole.includes('koordinator') || userRole.includes('kordinator');
+  const hasPass = Boolean(isPrivilegedRole || user.has_password || (user.password && user.password.trim() !== ''));
 
   // If user has NO password ➔ login directly
   if (!hasPass) {
@@ -1920,7 +1921,7 @@ async function executeXLSXImport() {
     records = [...newlyAdded, ...records];
     saveRecordsToStorage();
     renderApp();
-    if (typeof updateCloudSyncPill === 'function') updateCloudSyncPill(true, `D1 Online (${records.length} Rec)`);
+    if (typeof updateCloudSyncPill === 'function') updateCloudSyncPill(true, `Supabase Online (${records.length} Rec)`);
   }
 
   let skippedNotice = '';
@@ -2606,7 +2607,7 @@ async function fetchCloudSimpusRecords(silent = false) {
       }, 100);
 
       const countVal = (typeof result.count === 'number') ? result.count : simpusRecords.length;
-      updateCloudSyncPill(true, `D1 Online (${countVal} Rec)`);
+      updateCloudSyncPill(true, `Supabase Online (${countVal} Rec)`);
 
       // Only trigger heavy DOM re-rendering if data count actually changed or initial state was empty
       if (prevLen !== simpusRecords.length || prevLen === 0) {
@@ -2630,7 +2631,7 @@ async function fetchCloudSimpusRecords(silent = false) {
     }
   } catch (err) {
     console.warn('[Cloud SIMPUS Sync]:', err);
-    updateCloudSyncPill(true, `D1 Online (${simpusRecords.length} Rec)`);
+    updateCloudSyncPill(true, `Supabase Online (${simpusRecords.length} Rec)`);
   }
   return false;
 }
@@ -2665,7 +2666,7 @@ async function syncSimpusToCloud(records) {
       });
     }
 
-    updateCloudSyncPill(true, `D1 Online (${records.length} Rec)`);
+    updateCloudSyncPill(true, `Supabase Online (${records.length} Rec)`);
   } catch (err) {
     updateCloudSyncPill(true, `D1 Active`);
   } finally {
@@ -2687,15 +2688,15 @@ function updateCloudSyncPill(status, text) {
     pill.style.color = '#854d0e';
     icon.className = 'bi bi-cloud-arrow-up-fill';
     icon.style.color = '#eab308';
-    textEl.innerHTML = `Cloud Storage: <strong>${text || 'Syncing...'}</strong>`;
+    textEl.innerHTML = `Database: <strong>${text || 'Syncing...'}</strong>`;
   } else {
-    // Default to Cloud Storage D1 Online green badge
+    // Default to Database Supabase Online green badge
     pill.style.background = '#f0fdf4';
     pill.style.border = '1px solid #86efac';
     pill.style.color = '#166534';
     icon.className = 'bi bi-cloud-check-fill';
     icon.style.color = '#22c55e';
-    textEl.innerHTML = `Cloud Storage: <strong>${text || 'D1 Online'}</strong>`;
+    textEl.innerHTML = `Database: <strong>${text || 'Supabase Online'}</strong>`;
   }
 }
 
@@ -2735,7 +2736,7 @@ setTimeout(checkCloudPing, 1000);
 
 // Force manual sync on header pill click
 async function forceSyncWithCloud(showToastMsg = true) {
-  showLoadingOverlay('Sinkronisasi Cloud Storage D1...', 'Mengambil & menyinkronkan data terbaru dengan Cloudflare D1 Database');
+  showLoadingOverlay('Sinkronisasi Database Supabase...', 'Mengambil & menyinkronkan data terbaru dengan Database Supabase');
   updateCloudSyncPill('syncing', 'Syncing...');
 
   await fetchCloudRecords();

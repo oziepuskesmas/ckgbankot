@@ -1,8 +1,16 @@
-// Cloudflare Workers Module Entry Point with D1 Database API Router
+// Cloudflare Workers Module Entry Point with Supabase PostgreSQL (and D1 fallback) API Router
+import { createSupabaseDb } from './db-adapter.js';
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, rawEnv, ctx) {
     const url = new URL(request.url);
+    const hasHyperdrive = Boolean(rawEnv.HYPERDRIVE && rawEnv.HYPERDRIVE.connectionString);
+    const pgConnStr = hasHyperdrive ? rawEnv.HYPERDRIVE.connectionString : rawEnv.DATABASE_URL;
+    const useSupabase = Boolean(pgConnStr && url.pathname.startsWith('/api/') && request.method !== 'OPTIONS');
+    const supabaseDb = useSupabase ? createSupabaseDb(pgConnStr, hasHyperdrive) : null;
+    const env = supabaseDb ? { ...rawEnv, DB: supabaseDb } : rawEnv;
+
+    try {
 
     const corsHeaders = {
       'Access-Control-Allow-Origin': '*',
@@ -526,7 +534,7 @@ export default {
 
       if (request.method === 'GET') {
         try {
-          let { results } = await env.DB.prepare('SELECT * FROM ckg_full_records ORDER BY rowid DESC').all();
+          let { results } = await env.DB.prepare('SELECT * FROM ckg_full_records ORDER BY created_at DESC').all();
           if (!results || results.length === 0) {
             try {
               const legacy = await env.DB.prepare('SELECT * FROM ckg_records ORDER BY id DESC').all();
@@ -735,11 +743,11 @@ export default {
                      e.no_tiket AS enco_no_tiket
               FROM ckg_gratis_records c
               LEFT JOIN enco_pasien e ON TRIM(c.nik) = TRIM(e.nik)
-              ORDER BY c.rowid DESC
+              ORDER BY c.created_at DESC
             `).all();
             results = q.results || [];
           } catch (_) {
-            const q = await env.DB.prepare('SELECT * FROM ckg_gratis_records ORDER BY rowid DESC').all();
+            const q = await env.DB.prepare('SELECT * FROM ckg_gratis_records ORDER BY created_at DESC').all();
             results = q.results || [];
           }
 
@@ -975,7 +983,7 @@ export default {
           if (conditions.length > 0) {
             query += ' WHERE ' + conditions.join(' AND ');
           }
-          query += ' ORDER BY no ASC, rowid DESC';
+          query += ' ORDER BY no ASC, created_at DESC';
 
           let stmt = env.DB.prepare(query);
           if (params.length > 0) {
@@ -3256,8 +3264,8 @@ ${rawText}`;
         try {
           await env.DB.prepare(`
             DELETE FROM enco_pasien 
-            WHERE rowid NOT IN (
-              SELECT MAX(rowid) FROM enco_pasien GROUP BY TRIM(nik)
+            WHERE ctid NOT IN (
+              SELECT MAX(ctid) FROM enco_pasien GROUP BY TRIM(nik)
             )
           `).run();
         } catch (_) { }
@@ -3597,15 +3605,14 @@ ${rawText}`;
             params.push(tanggal, tanggal);
           }
 
-          const countRes = await env.DB.prepare(`SELECT COUNT(DISTINCT TRIM(nik)) as total FROM enco_pasien ${whereClause}`).bind(...params).first();
-          const total = countRes ? countRes.total : 0;
+          const countRes = await env.DB.prepare(`SELECT COUNT(*) as total FROM enco_pasien ${whereClause}`).bind(...params).first();
+          const total = countRes ? Number(countRes.total) : 0;
 
           const dataParams = [...params, limit, offset];
           const { results } = await env.DB.prepare(`
-            SELECT * FROM enco_pasien 
-            ${whereClause} 
-            GROUP BY TRIM(nik)
-            ORDER BY updated_at DESC, created_at DESC 
+            SELECT * FROM enco_pasien
+            ${whereClause}
+            ORDER BY updated_at DESC, created_at DESC
             LIMIT ? OFFSET ?
           `).bind(...dataParams).all();
 
@@ -3647,13 +3654,18 @@ ${rawText}`;
       if (url.pathname === '/api/enco/stats' && request.method === 'GET') {
         try {
           const notPasienFilter = "TRIM(LOWER(COALESCE(nama, ''))) != 'pasien'";
-          const totalPasien = await env.DB.prepare(`SELECT COUNT(DISTINCT TRIM(nik)) as c FROM enco_pasien WHERE ${notPasienFilter}`).first();
-          const terdaftar = await env.DB.prepare(`SELECT COUNT(DISTINCT TRIM(nik)) as c FROM enco_pasien WHERE ${notPasienFilter} AND status_pendaftaran LIKE '%Terdaftar%'`).first();
-          const selesaiLayanan = await env.DB.prepare(`SELECT COUNT(DISTINCT TRIM(nik)) as c FROM enco_pasien WHERE ${notPasienFilter} AND status_pelayanan = 'Selesai Pelayanan'`).first();
+          const agg = await env.DB.prepare(`
+            SELECT
+              COUNT(*) AS total_pasien,
+              COUNT(*) FILTER (WHERE status_pendaftaran LIKE '%Terdaftar%') AS total_terdaftar,
+              COUNT(*) FILTER (WHERE status_pelayanan = 'Selesai Pelayanan') AS total_selesai_layanan
+            FROM enco_pasien
+            WHERE ${notPasienFilter}
+          `).first();
           const totalLogs = await env.DB.prepare('SELECT COUNT(*) as c FROM enco_logs').first();
           const lastLog = await env.DB.prepare('SELECT petugas, created_at FROM enco_logs ORDER BY created_at DESC LIMIT 1').first();
           const catRows = await env.DB.prepare(`
-            SELECT COALESCE(NULLIF(TRIM(kategori), ''), 'Umum') as kategori, COUNT(DISTINCT TRIM(nik)) as count
+            SELECT COALESCE(NULLIF(TRIM(kategori), ''), 'Umum') as kategori, COUNT(*) as count
             FROM enco_pasien
             WHERE ${notPasienFilter}
             GROUP BY COALESCE(NULLIF(TRIM(kategori), ''), 'Umum')
@@ -3663,13 +3675,13 @@ ${rawText}`;
           return new Response(JSON.stringify({
             success: true,
             stats: {
-              total_pasien: totalPasien?.c || 0,
-              total_terdaftar: terdaftar?.c || 0,
-              total_selesai_layanan: selesaiLayanan?.c || 0,
-              total_logs: totalLogs?.c || 0,
+              total_pasien: Number(agg?.total_pasien || 0),
+              total_terdaftar: Number(agg?.total_terdaftar || 0),
+              total_selesai_layanan: Number(agg?.total_selesai_layanan || 0),
+              total_logs: Number(totalLogs?.c || 0),
               last_petugas: lastLog?.petugas || '-',
               last_active: lastLog?.created_at || '-',
-              categories: catRows?.results || []
+              categories: (catRows?.results || []).map(r => ({ ...r, count: Number(r.count || 0) }))
             }
           }), { headers: corsHeaders });
         } catch (err) {
@@ -4395,5 +4407,14 @@ ${rawText}`;
     }
 
     return new Response('Not Found', { status: 404 });
+    } finally {
+      if (supabaseDb) {
+        if (ctx && typeof ctx.waitUntil === 'function') {
+          ctx.waitUntil(supabaseDb.close());
+        } else {
+          await supabaseDb.close();
+        }
+      }
+    }
   }
 };

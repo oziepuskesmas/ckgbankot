@@ -318,7 +318,6 @@
               <ul class="portal-card-features">
                 <li><span class="feat-icon"><i class="bi bi-check2"></i></span> <span>Skrining CKG Siklus Hidup (Bayi s/d Lansia)</span></li>
                 <li><span class="feat-icon"><i class="bi bi-check2"></i></span> <span>Manajemen Pelayanan Dalam & Luar Gedung</span></li>
-                <li><span class="feat-icon"><i class="bi bi-check2"></i></span> <span>Otomasi ENCO / ASIK & Rekap Ekspor BNBA</span></li>
               </ul>
             </div>
 
@@ -925,14 +924,14 @@
         <div id="cloudSyncPill" class="stat-pill"
           style="background: #f0fdf4; border: 1px solid #86efac; color: #166534; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;"
           onclick="forceSyncWithCloud(true)"
-          title="Klik untuk melakukan sinkronisasi manual dengan Cloudflare D1 Database">
+          title="Klik untuk melakukan sinkronisasi manual dengan Database Supabase">
           <i id="cloudSyncIcon" class="bi bi-cloud-check-fill" style="color: #22c55e;"></i>
-          <span id="cloudSyncStatusText">Cloud Storage: <strong>D1 Online</strong></span>
+          <span id="cloudSyncStatusText">Database: <strong>Supabase Online</strong></span>
         </div>
 
         <div id="cloudPingPill" class="stat-pill"
           style="background: #f8fafc; border: 1px solid #cbd5e1; color: #334155; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;"
-          title="Koneksi Latensi Real-Time ke Server Cloudflare D1">
+          title="Koneksi Latensi Real-Time ke Server Database Supabase">
           <i id="cloudPingIcon" class="bi bi-wifi" style="color: #10b981;"></i>
           <span>Ping: <strong id="cloudPingMs">-- ms</strong></span>
         </div>
@@ -7742,8 +7741,8 @@
   <script src="js/modules/apk-mobile.js?v=6.0"></script>
 
   <!-- Main Orchestrator & APK Bridge -->
-  <script src="app.js?v=6.0"></script>
-  <script src="apk-bridge.js?v=6.0"></script>
+  <script src="app.js?v=6.1"></script>
+  <script src="apk-bridge.js?v=6.1"></script>
 </body>
 
 </html>

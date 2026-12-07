@@ -489,7 +489,7 @@ async function clearAllBotQueue(jenis) {
 let encoState = {
   activeSubTab: 'pasien',
   currentOffset: 0,
-  limit: 50,
+  limit: 10,
   totalRecords: 0,
   searchDebounceTimer: null,
   cachedRecords: []

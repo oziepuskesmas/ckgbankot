@@ -354,10 +354,12 @@
       return;
     }
 
-    const dbPassword = (user.password || '').trim();
+    const userRole = (user.role || '').toLowerCase();
+    const isPrivileged = userRole.includes('admin') || userRole.includes('koordinator') || userRole.includes('kordinator');
+    const hasPass = Boolean(isPrivileged || user.has_password || (user.password && user.password.trim() !== ''));
 
     // Jika user tidak memiliki password, langsung masuk
-    if (dbPassword === '') {
+    if (!hasPass) {
       if (typeof performLoginSuccess === 'function') performLoginSuccess(user);
       return;
     }
@@ -365,11 +367,34 @@
     // Cek apakah ada password yang tersimpan
     const savedPass = window.checkAndAutoFillPegawaiPassword(selectedPegawai);
 
-    // Jika password tersimpan cocok dengan database, langsung login otomatis!
-    if (savedPass && savedPass === dbPassword) {
-      if (typeof performLoginSuccess === 'function') {
-        performLoginSuccess(user);
-        return;
+    // Helper verifikasi ke server /api/users/verify
+    async function verifyUserPassOnServer(passToCheck) {
+      const res = await fetch('/api/users/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nama_user: user.nama_user, password: passToCheck })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        throw new Error(result.error || 'Kata Sandi Yang Anda Masukan Salah');
+      }
+      if (result.token) {
+        sessionStorage.setItem('ckg_auth_token', result.token);
+      }
+      return result.user || user;
+    }
+
+    // Jika ada password tersimpan, verifikasi ke server
+    if (savedPass) {
+      try {
+        const verifiedUser = await verifyUserPassOnServer(savedPass);
+        if (typeof performLoginSuccess === 'function') {
+          performLoginSuccess(verifiedUser);
+          return;
+        }
+      } catch (_) {
+        // Password tersimpan sudah tidak valid -> hapus dan tampilkan popup
+        window.savePegawaiPasswordRemember(selectedPegawai, '', false);
       }
     }
 
@@ -387,7 +412,7 @@
           </div>
           <div style="position: relative; margin-bottom: 12px;">
             <input type="password" id="swalUserPasswordInput" class="form-control"
-              value="${escapeHtml(savedPass)}"
+              value=""
               placeholder="Masukkan kata sandi..."
               style="height: 46px; font-size: 14px; padding-right: 42px; border-radius: 10px;">
             <button type="button" onclick="const i = document.getElementById('swalUserPasswordInput'); i.type = i.type === 'password' ? 'text' : 'password';" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #64748b; cursor: pointer; font-size: 16px;">
@@ -395,7 +420,7 @@
             </button>
           </div>
           <label style="display: flex; align-items: center; gap: 8px; justify-content: center; font-size: 13px; font-weight: 600; color: ${isDark ? '#cbd5e1' : '#334155'}; cursor: pointer; user-select: none;">
-            <input type="checkbox" id="chkRememberUserPass" ${savedPass ? 'checked' : 'checked'} style="width: 17px; height: 17px; accent-color: #2563eb; cursor: pointer;">
+            <input type="checkbox" id="chkRememberUserPass" checked style="width: 17px; height: 17px; accent-color: #2563eb; cursor: pointer;">
             <span>Ingat Saya</span>
           </label>
         </div>
@@ -405,7 +430,9 @@
       cancelButtonText: 'Batal',
       confirmButtonColor: '#2563eb',
       cancelButtonColor: '#64748b',
-      preConfirm: () => {
+      showLoaderOnConfirm: true,
+      allowOutsideClick: () => !Swal.isLoading(),
+      preConfirm: async () => {
         const passInp = document.getElementById('swalUserPasswordInput');
         const chk = document.getElementById('chkRememberUserPass');
         const inputPass = passInp ? passInp.value.trim() : '';
@@ -415,18 +442,18 @@
           return false;
         }
 
-        if (inputPass !== dbPassword) {
-          Swal.showValidationMessage('Kata sandi salah! Periksa kembali.');
+        try {
+          const verifiedUser = await verifyUserPassOnServer(inputPass);
+          window.savePegawaiPasswordRemember(selectedPegawai, inputPass, chk ? chk.checked : false);
+          return verifiedUser;
+        } catch (err) {
+          Swal.showValidationMessage(err.message || 'Kata sandi salah! Periksa kembali.');
           return false;
         }
-
-        // Simpan / hapus remember me
-        window.savePegawaiPasswordRemember(selectedPegawai, inputPass, chk ? chk.checked : false);
-        return true;
       }
     }).then((res) => {
-      if (res.isConfirmed) {
-        if (typeof performLoginSuccess === 'function') performLoginSuccess(user);
+      if (res.isConfirmed && res.value) {
+        if (typeof performLoginSuccess === 'function') performLoginSuccess(res.value);
       }
     });
   };

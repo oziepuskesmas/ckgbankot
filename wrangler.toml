@@ -1,16 +1,11 @@
 # Cloudflare Pages & Workers Configuration
 name = "ckgbankot"
 main = "_worker.js"
-compatibility_date = "2024-08-01"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
 
 [assets]
 directory = "."
-
-# Cloudflare D1 Database Binding (Serverless SQL Database)
-[[d1_databases]]
-binding = "DB"
-database_name = "ckg_database"
-database_id = "9eaf93fb-1afc-4928-84da-53ee9c93b9c8"
 
 # Cloudflare Workers AI Binding (Edge AI Models)
 [ai]
@@ -20,4 +15,9 @@ binding = "AI"
 [[r2_buckets]]
 binding = "Enco"
 bucket_name = "enco-storage"
+
+# Cloudflare Hyperdrive Binding (Supabase PostgreSQL Connection Pooler)
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "8e9b39fb29bd4e39bda993b446cc5d15"
 
