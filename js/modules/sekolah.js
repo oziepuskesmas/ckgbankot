@@ -9742,6 +9742,536 @@ function exportTtdToExcel() {
   showToast('File Excel Rekap Absensi TTD berhasil diunduh!', 'success');
 }
 
+// ==========================================================================
+// MODAL: LAPORAN SISWA SUDAH DIPERIKSA HB (PUTRA / PUTRI + FILTER)
+// ==========================================================================
+
+let currentHbGenderFilter = 'all';
+
+function isSekolahSiswaPutri(r) {
+  const g = String(r?.jk || '').trim().toUpperCase();
+  return g === 'P' || g.startsWith('PEREMPUAN') || g.includes('WANITA');
+}
+
+function getEffectiveHbExamInfo(r, chosenTahun = 'all') {
+  if (!r) return null;
+
+  const parseHb = (raw, labDisabledFlag) => {
+    if (Number(labDisabledFlag) === 1) return null;
+    const str = String(raw ?? '').trim();
+    if (!str || str === '-' || str.toLowerCase() === 'tidak diperiksa') return null;
+    const num = parseFloat(str.replace(',', '.'));
+    if (isNaN(num) || num <= 0) return null;
+    return { hbText: str, hbNum: num };
+  };
+
+  const recYear = String(r.tahun_skrining || (r.tanggal_entry ? r.tanggal_entry.substring(0, 4) : '2026')).trim();
+  const targetYear = String(chosenTahun || 'all').trim();
+
+  if (targetYear === 'all' || recYear === targetYear) {
+    const parsed = parseHb(r.hb, r.lab_tidak_diperiksa);
+    if (parsed) {
+      return {
+        ...parsed,
+        tahun: recYear,
+        tanggal: r.tanggal_entry || '-'
+      };
+    }
+  }
+
+  if (targetYear !== 'all' && Array.isArray(r.riwayat_pemeriksaan) && r.riwayat_pemeriksaan.length > 0) {
+    for (const h of r.riwayat_pemeriksaan) {
+      const hy = String(h.tahun || (h.tanggal_pemeriksaan ? h.tanggal_pemeriksaan.substring(0, 4) : '') || h.tahun_ajaran || '').trim();
+      if (hy === targetYear || hy.includes(targetYear)) {
+        const parsedHist = parseHb(h.hb, h.lab_tidak_diperiksa);
+        if (parsedHist) {
+          return {
+            ...parsedHist,
+            tahun: targetYear,
+            tanggal: h.tanggal_pemeriksaan || h.tanggal_entry || '-'
+          };
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+function getHbCategoryGroup(kategoriLabel) {
+  const low = String(kategoriLabel || '').toLowerCase();
+  if (low.includes('anemia berat')) return 'berat';
+  if (low.includes('anemia sedang')) return 'sedang';
+  if (low.includes('anemia ringan')) return 'ringan';
+  if (low.includes('normal')) return 'normal';
+  return 'other';
+}
+
+function buildHbExaminedRecords(chosenTahun = 'all') {
+  const results = [];
+  for (const r of sekolahRecords) {
+    const hbInfo = getEffectiveHbExamInfo(r, chosenTahun);
+    if (!hbInfo) continue;
+
+    const ageObj = calculateRealtimeAge(r.tanggal_lahir);
+    const age = ageObj ? ageObj.years : 12;
+    const isPutri = isSekolahSiswaPutri(r);
+    const jkCode = isPutri ? 'P' : 'L';
+    const kategoriHb = getKategoriHb(hbInfo.hbNum, age, jkCode) || r.kategori_hb || 'Normal (Tidak Anemia)';
+
+    results.push({
+      record: r,
+      hbText: hbInfo.hbText,
+      hbNum: hbInfo.hbNum,
+      tahun: hbInfo.tahun,
+      tanggal: hbInfo.tanggal,
+      age,
+      isPutri,
+      jkCode,
+      genderLabel: isPutri ? 'Putri' : 'Putra',
+      jkFullLabel: isPutri ? 'Perempuan' : 'Laki-laki',
+      kategoriHb,
+      katGroup: getHbCategoryGroup(kategoriHb)
+    });
+  }
+  return results;
+}
+
+function populateHbSekolahDropdown(preferredSchool = '') {
+  const selSekolah = document.getElementById('selectHbSekolahFilter');
+  if (!selSekolah) return;
+
+  const chosenTahun = (document.getElementById('selectHbTahunFilter')?.value || '2026').trim();
+  const allHbEntries = buildHbExaminedRecords(chosenTahun);
+
+  const portalType = (sessionStorage.getItem('ckg_portal_type') || '').toLowerCase();
+  const schoolAccountName = (sessionStorage.getItem('ckg_user_name') || '').trim();
+  const lockedSchool = (portalType === 'sekolah' && schoolAccountName) ? schoolAccountName.toUpperCase() : '';
+
+  const schoolCounts = new Map();
+  allHbEntries.forEach(item => {
+    const sch = String(item.record.sekolah || '').trim().toUpperCase();
+    if (!sch) return;
+    if (!schoolCounts.has(sch)) schoolCounts.set(sch, { total: 0, putra: 0, putri: 0 });
+    const entry = schoolCounts.get(sch);
+    entry.total++;
+    if (item.isPutri) entry.putri++;
+    else entry.putra++;
+  });
+
+  if (lockedSchool) {
+    const cnt = schoolCounts.get(lockedSchool) || { total: 0, putra: 0, putri: 0 };
+    selSekolah.innerHTML = `<option value="${escapeHtml(lockedSchool)}">${escapeHtml(lockedSchool)} (${cnt.total} Cek Hb — L: ${cnt.putra}, P: ${cnt.putri})</option>`;
+    selSekolah.value = lockedSchool;
+    selSekolah.disabled = true;
+    selSekolah.style.backgroundColor = '#f1f5f9';
+    selSekolah.style.cursor = 'not-allowed';
+    return;
+  }
+
+  selSekolah.disabled = false;
+  selSekolah.style.backgroundColor = '';
+  selSekolah.style.cursor = '';
+
+  const sortedSchools = Array.from(schoolCounts.keys()).sort();
+  if (sortedSchools.length === 0) {
+    selSekolah.innerHTML = '<option value="all">Belum ada sekolah yang diperiksa Hb</option>';
+    selSekolah.value = 'all';
+    return;
+  }
+
+  let html = `<option value="all">Semua Sekolah Sudah Cek Hb (${sortedSchools.length} Sekolah — ${allHbEntries.length} Siswa)</option>`;
+  sortedSchools.forEach(sch => {
+    const cnt = schoolCounts.get(sch);
+    html += `<option value="${escapeHtml(sch)}">${escapeHtml(sch)} (${cnt.total} Siswa — Putra: ${cnt.putra}, Putri: ${cnt.putri})</option>`;
+  });
+  selSekolah.innerHTML = html;
+
+  const targetUpper = (preferredSchool || '').trim().toUpperCase();
+  if (targetUpper && schoolCounts.has(targetUpper)) {
+    selSekolah.value = targetUpper;
+  } else {
+    selSekolah.value = 'all';
+  }
+}
+
+function populateHbKelasDropdown() {
+  const selKelas = document.getElementById('selectHbKelasFilter');
+  if (!selKelas) return;
+
+  const chosenSekolah = (document.getElementById('selectHbSekolahFilter')?.value || 'all').trim().toUpperCase();
+  const chosenTahun = (document.getElementById('selectHbTahunFilter')?.value || '2026').trim();
+  const prevKelas = (selKelas.value || '').trim().toUpperCase();
+
+  let entries = buildHbExaminedRecords(chosenTahun);
+  if (chosenSekolah && chosenSekolah !== 'ALL') {
+    entries = entries.filter(it => (it.record.sekolah || '').trim().toUpperCase() === chosenSekolah);
+  }
+
+  const kelasSet = new Set();
+  entries.forEach(it => {
+    if (it.record.kelas) kelasSet.add(it.record.kelas.trim());
+  });
+
+  const sortedClasses = Array.from(kelasSet).sort((a, b) => {
+    const numA = parseInt(a.replace(/\D/g, ''), 10) || 0;
+    const numB = parseInt(b.replace(/\D/g, ''), 10) || 0;
+    return numA - numB || a.localeCompare(b);
+  });
+
+  let html = '<option value="">Semua Kelas</option>';
+  sortedClasses.forEach(k => {
+    html += `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`;
+  });
+  selKelas.innerHTML = html;
+
+  if (prevKelas && sortedClasses.some(k => k.toUpperCase() === prevKelas)) {
+    selKelas.value = prevKelas;
+  } else {
+    selKelas.value = '';
+  }
+}
+
+function getFilteredHbReportEntries() {
+  const chosenSekolah = (document.getElementById('selectHbSekolahFilter')?.value || 'all').trim().toUpperCase();
+  const chosenKelas = (document.getElementById('selectHbKelasFilter')?.value || '').trim().toUpperCase();
+  const chosenTahun = (document.getElementById('selectHbTahunFilter')?.value || '2026').trim();
+  const chosenKategori = (document.getElementById('selectHbKategoriFilter')?.value || 'all').trim();
+  const searchQuery = (document.getElementById('searchHbInput')?.value || '').trim().toLowerCase();
+
+  let entries = buildHbExaminedRecords(chosenTahun);
+
+  if (chosenSekolah && chosenSekolah !== 'ALL') {
+    entries = entries.filter(it => (it.record.sekolah || '').trim().toUpperCase() === chosenSekolah);
+  }
+  if (chosenKelas) {
+    entries = entries.filter(it => (it.record.kelas || '').trim().toUpperCase() === chosenKelas);
+  }
+  if (currentHbGenderFilter === 'L') {
+    entries = entries.filter(it => !it.isPutri);
+  } else if (currentHbGenderFilter === 'P') {
+    entries = entries.filter(it => it.isPutri);
+  }
+  if (chosenKategori === 'normal') {
+    entries = entries.filter(it => it.katGroup === 'normal');
+  } else if (chosenKategori === 'anemia') {
+    entries = entries.filter(it => it.katGroup === 'ringan' || it.katGroup === 'sedang' || it.katGroup === 'berat');
+  } else if (chosenKategori === 'ringan' || chosenKategori === 'sedang' || chosenKategori === 'berat') {
+    entries = entries.filter(it => it.katGroup === chosenKategori);
+  }
+
+  if (searchQuery) {
+    entries = entries.filter(it => {
+      const r = it.record;
+      const nama = (r.nama || '').toLowerCase();
+      const nik = String(r.nik || '').toLowerCase();
+      const sekolah = (r.sekolah || '').toLowerCase();
+      const kelas = (r.kelas || '').toLowerCase();
+      return nama.includes(searchQuery) || nik.includes(searchQuery) || sekolah.includes(searchQuery) || kelas.includes(searchQuery);
+    });
+  }
+
+  entries.sort((a, b) => {
+    const schCmp = (a.record.sekolah || '').localeCompare(b.record.sekolah || '');
+    if (schCmp !== 0) return schCmp;
+    const klsCmp = (a.record.kelas || '').localeCompare(b.record.kelas || '');
+    if (klsCmp !== 0) return klsCmp;
+    return (a.record.nama || '').localeCompare(b.record.nama || '');
+  });
+
+  return entries;
+}
+
+function openLaporanCekHbModal() {
+  const modal = document.getElementById('modalLaporanCekHb');
+  if (!modal) return;
+
+  const selTahun = document.getElementById('selectHbTahunFilter');
+  const mainTahun = document.getElementById('filterSelectTahun')?.value || '2026';
+  if (selTahun) {
+    const yearsSet = new Set(['2026', '2027', '2025']);
+    sekolahRecords.forEach(r => {
+      if (r.tahun_skrining) yearsSet.add(String(r.tahun_skrining).trim());
+    });
+    let thHtml = '';
+    Array.from(yearsSet).sort((a, b) => b.localeCompare(a)).forEach(y => {
+      thHtml += `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`;
+    });
+    thHtml += '<option value="all">Semua Tahun</option>';
+    selTahun.innerHTML = thHtml;
+    selTahun.value = mainTahun;
+  }
+
+  const selKat = document.getElementById('selectHbKategoriFilter');
+  if (selKat) selKat.value = 'all';
+
+  const searchInput = document.getElementById('searchHbInput');
+  if (searchInput) searchInput.value = '';
+
+  const currentMainSekolah = (document.getElementById('filterSelectSekolah')?.value || '').trim();
+  populateHbSekolahDropdown(currentMainSekolah);
+  populateHbKelasDropdown();
+  filterHbGender('all');
+
+  modal.classList.add('active', 'open');
+  modal.style.display = 'flex';
+}
+
+function closeLaporanCekHbModal() {
+  const modal = document.getElementById('modalLaporanCekHb');
+  if (modal) {
+    modal.classList.remove('active', 'open');
+    modal.style.display = 'none';
+  }
+}
+
+function onHbTahunFilterChange() {
+  const prevSchool = document.getElementById('selectHbSekolahFilter')?.value || '';
+  populateHbSekolahDropdown(prevSchool === 'all' ? '' : prevSchool);
+  populateHbKelasDropdown();
+  renderLaporanCekHbModal();
+}
+
+function onHbSekolahFilterChange() {
+  populateHbKelasDropdown();
+  renderLaporanCekHbModal();
+}
+
+function filterHbGender(gender) {
+  currentHbGenderFilter = gender || 'all';
+  const pills = document.querySelectorAll('#pillsHbGenderFilter .hb-gender-pill');
+  pills.forEach(p => {
+    if (p.getAttribute('data-gender') === currentHbGenderFilter) {
+      p.classList.add('active');
+      p.style.background = '#e11d48';
+      p.style.color = '#ffffff';
+      p.style.border = 'none';
+    } else {
+      p.classList.remove('active');
+      p.style.background = '#ffffff';
+      p.style.color = '#475569';
+      p.style.border = '1px solid #cbd5e1';
+    }
+  });
+  renderLaporanCekHbModal();
+}
+
+function renderLaporanCekHbModal() {
+  const tbody = document.getElementById('tbodyLaporanCekHb');
+  if (!tbody) return;
+
+  const chosenSekolah = (document.getElementById('selectHbSekolahFilter')?.value || 'all').trim();
+  const badgeLbl = document.getElementById('badgeCekHbSekolahLabel');
+  if (badgeLbl) {
+    badgeLbl.textContent = (!chosenSekolah || chosenSekolah === 'all') ? 'Semua Sekolah' : chosenSekolah;
+  }
+
+  const entries = getFilteredHbReportEntries();
+  const total = entries.length;
+  const putra = entries.filter(it => !it.isPutri).length;
+  const putri = entries.filter(it => it.isPutri).length;
+
+  const normalItems = entries.filter(it => it.katGroup === 'normal');
+  const anemiaItems = entries.filter(it => it.katGroup === 'ringan' || it.katGroup === 'sedang' || it.katGroup === 'berat');
+  const schoolCount = new Set(entries.map(it => (it.record.sekolah || '').trim().toUpperCase()).filter(Boolean)).size;
+
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+
+  setTxt('statHbTotal', total.toLocaleString('id-ID'));
+  setTxt('statHbSekolahCount', `${schoolCount} Sekolah`);
+  setTxt('statHbPutra', putra.toLocaleString('id-ID'));
+  setTxt('statHbPutri', putri.toLocaleString('id-ID'));
+  setTxt('statHbNormal', normalItems.length.toLocaleString('id-ID'));
+  setTxt(
+    'statHbNormalDetail',
+    `Putra: ${normalItems.filter(it => !it.isPutri).length} | Putri: ${normalItems.filter(it => it.isPutri).length}`
+  );
+  setTxt('statHbAnemia', anemiaItems.length.toLocaleString('id-ID'));
+  setTxt(
+    'statHbAnemiaDetail',
+    `Putra: ${anemiaItems.filter(it => !it.isPutri).length} | Putri: ${anemiaItems.filter(it => it.isPutri).length}`
+  );
+
+  if (entries.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="9" style="text-align: center; padding: 36px 16px; color: #64748b;">
+          <i class="bi bi-inbox" style="font-size: 28px; display: block; margin-bottom: 6px; color: #cbd5e1;"></i>
+          Tidak ada data siswa yang sudah diperiksa Hb sesuai filter yang dipilih.
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  tbody.innerHTML = entries.map((it, idx) => {
+    const r = it.record;
+    const genderBadge = it.isPutri
+      ? '<span style="background: #fdf2f8; color: #db2777; border: 1px solid #fbcfe8; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;">Putri (P)</span>'
+      : '<span style="background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;">Putra (L)</span>';
+
+    let katBadgeStyle = 'background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0;';
+    if (it.katGroup === 'ringan') katBadgeStyle = 'background: #fffbeb; color: #d97706; border: 1px solid #fde68a;';
+    else if (it.katGroup === 'sedang' || it.katGroup === 'berat') katBadgeStyle = 'background: #fef2f2; color: #dc2626; border: 1px solid #fecaca;';
+
+    return `
+      <tr style="border-bottom: 1px solid #f1f5f9;">
+        <td style="padding: 9px 10px; text-align: center; color: #64748b; font-weight: 600;">${idx + 1}</td>
+        <td style="padding: 9px 12px; font-weight: 700; color: #1e293b;">${escapeHtml(r.nama || '-')}</td>
+        <td style="padding: 9px 12px; font-family: monospace; font-size: 12px; color: #475569;">${escapeHtml(r.nik || '-')}</td>
+        <td style="padding: 9px 10px; text-align: center;">${genderBadge}</td>
+        <td style="padding: 9px 12px; font-weight: 600; color: #334155;">${escapeHtml(r.sekolah || '-')}</td>
+        <td style="padding: 9px 10px; text-align: center; font-weight: 600; color: #475569;">${escapeHtml(r.kelas || '-')}</td>
+        <td style="padding: 9px 10px; text-align: center; font-weight: 800; color: #0f172a;">${escapeHtml(it.hbText)} g/dL</td>
+        <td style="padding: 9px 12px; text-align: center;">
+          <span style="${katBadgeStyle} padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; display: inline-block;">
+            ${escapeHtml(it.kategoriHb)}
+          </span>
+        </td>
+        <td style="padding: 9px 12px; text-align: center; color: #64748b; font-size: 12px;">${escapeHtml(it.tanggal || '-')}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function exportLaporanCekHbToXLSX() {
+  if (typeof XLSX === 'undefined') {
+    showToast('Library SheetJS XLSX belum dimuat.', 'danger');
+    return;
+  }
+
+  const entries = getFilteredHbReportEntries();
+  if (entries.length === 0) {
+    showToast('Tidak ada data siswa yang sudah diperiksa Hb untuk diunduh.', 'warning');
+    return;
+  }
+
+  const chosenSekolah = (document.getElementById('selectHbSekolahFilter')?.value || 'all').trim();
+  const chosenKelas = (document.getElementById('selectHbKelasFilter')?.value || '').trim();
+  const chosenTahun = (document.getElementById('selectHbTahunFilter')?.value || '2026').trim();
+  const katSelect = document.getElementById('selectHbKategoriFilter');
+  const chosenKatText = katSelect?.options[katSelect.selectedIndex]?.text || 'Semua Hasil Hb';
+
+  const putraCount = entries.filter(it => !it.isPutri).length;
+  const putriCount = entries.filter(it => it.isPutri).length;
+  const normalCount = entries.filter(it => it.katGroup === 'normal').length;
+  const anemiaCount = entries.filter(it => it.katGroup === 'ringan' || it.katGroup === 'sedang' || it.katGroup === 'berat').length;
+  const genderLabel = currentHbGenderFilter === 'L' ? 'Putra (L)' : (currentHbGenderFilter === 'P' ? 'Putri (P)' : 'Semua (Putra & Putri)');
+  const schoolLabel = (!chosenSekolah || chosenSekolah === 'all') ? 'Semua Sekolah (Sudah Cek Hb)' : chosenSekolah;
+
+  const summaryHeader = [
+    ['LAPORAN PEMERIKSAAN HEMOGLOBIN (HB) SISWA SEKOLAH'],
+    [`Sekolah: ${schoolLabel}`, '', `Kelas: ${chosenKelas || 'Semua Kelas'}`, '', `Tahun CKG: ${chosenTahun === 'all' ? 'Semua Tahun' : chosenTahun}`],
+    [`Filter Putra/Putri: ${genderLabel}`, '', `Filter Kategori Hb: ${chosenKatText}`, '', `Tanggal Unduh: ${new Date().toLocaleDateString('id-ID')}`],
+    [
+      `Total Diperiksa Hb: ${entries.length} Siswa`,
+      `Jumlah Putra (L): ${putraCount} Siswa`,
+      `Jumlah Putri (P): ${putriCount} Siswa`,
+      `Normal: ${normalCount} Siswa`,
+      `Anemia: ${anemiaCount} Siswa`
+    ],
+    [],
+    [
+      'NO', 'NAMA SISWA', 'NIK', 'JENIS KELAMIN', 'PUTRA / PUTRI', 'USIA',
+      'SEKOLAH', 'KELAS', 'TAHUN SKRINING', 'HASIL HB (g/dL)', 'KATEGORI HB', 'TANGGAL PEMERIKSAAN'
+    ]
+  ];
+
+  const dataRows = entries.map((it, idx) => {
+    const r = it.record;
+    return [
+      idx + 1,
+      r.nama || '',
+      r.nik ? `'${r.nik}` : '',
+      it.jkFullLabel,
+      it.genderLabel,
+      `${it.age} Tahun`,
+      r.sekolah || '',
+      r.kelas || '',
+      it.tahun || '',
+      it.hbNum,
+      it.kategoriHb,
+      it.tanggal || ''
+    ];
+  });
+
+  const wb = XLSX.utils.book_new();
+  const wsDetail = XLSX.utils.aoa_to_sheet([...summaryHeader, ...dataRows]);
+  wsDetail['!cols'] = [
+    { wch: 6 }, { wch: 28 }, { wch: 20 }, { wch: 15 }, { wch: 14 }, { wch: 12 },
+    { wch: 30 }, { wch: 12 }, { wch: 15 }, { wch: 16 }, { wch: 24 }, { wch: 18 }
+  ];
+  XLSX.utils.book_append_sheet(wb, wsDetail, 'Laporan Cek Hb');
+
+  // Sheet 2: Rekapitulasi Jumlah Diperiksa Putra & Putri Per Sekolah
+  const schoolMap = new Map();
+  entries.forEach(it => {
+    const schName = String(it.record.sekolah || '-').trim().toUpperCase();
+    if (!schoolMap.has(schName)) {
+      schoolMap.set(schName, { putra: 0, putri: 0, total: 0, normal: 0, ringan: 0, sedang: 0, berat: 0 });
+    }
+    const stat = schoolMap.get(schName);
+    stat.total++;
+    if (it.isPutri) stat.putri++;
+    else stat.putra++;
+    if (it.katGroup === 'normal') stat.normal++;
+    else if (it.katGroup === 'ringan') stat.ringan++;
+    else if (it.katGroup === 'sedang') stat.sedang++;
+    else if (it.katGroup === 'berat') stat.berat++;
+  });
+
+  const rekapRows = Array.from(schoolMap.keys()).sort().map((schName, idx) => {
+    const st = schoolMap.get(schName);
+    return [
+      idx + 1,
+      schName,
+      st.putra,
+      st.putri,
+      st.total,
+      st.normal,
+      st.ringan,
+      st.sedang,
+      st.berat,
+      st.ringan + st.sedang + st.berat
+    ];
+  });
+
+  const rekapAoa = [
+    ['REKAPITULASI JUMLAH SISWA DIPERIKSA HB PER SEKOLAH (PUTRA / PUTRI)'],
+    [`Tahun CKG: ${chosenTahun === 'all' ? 'Semua Tahun' : chosenTahun} | Filter Gender: ${genderLabel} | Filter Kategori Hb: ${chosenKatText}`],
+    [],
+    ['NO', 'NAMA SEKOLAH', 'JUMLAH PUTRA (L)', 'JUMLAH PUTRI (P)', 'TOTAL DIPERIKSA HB', 'NORMAL', 'ANEMIA RINGAN', 'ANEMIA SEDANG', 'ANEMIA BERAT', 'TOTAL ANEMIA'],
+    ...rekapRows,
+    [
+      '',
+      'TOTAL KESELURUHAN',
+      putraCount,
+      putriCount,
+      entries.length,
+      normalCount,
+      entries.filter(it => it.katGroup === 'ringan').length,
+      entries.filter(it => it.katGroup === 'sedang').length,
+      entries.filter(it => it.katGroup === 'berat').length,
+      anemiaCount
+    ]
+  ];
+
+  const wsRekap = XLSX.utils.aoa_to_sheet(rekapAoa);
+  wsRekap['!cols'] = [
+    { wch: 6 }, { wch: 32 }, { wch: 18 }, { wch: 18 }, { wch: 20 },
+    { wch: 12 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 15 }
+  ];
+  XLSX.utils.book_append_sheet(wb, wsRekap, 'Rekap Per Sekolah');
+
+  const cleanSchool = (!chosenSekolah || chosenSekolah === 'all') ? 'Semua_Sekolah' : chosenSekolah.replace(/[^a-zA-Z0-9]/g, '_');
+  const dateStr = new Date().toISOString().substring(0, 10);
+  XLSX.writeFile(wb, `Laporan_Cek_Hb_${cleanSchool}_${dateStr}.xlsx`);
+  showToast(`Laporan Cek Hb berhasil diunduh (${entries.length} siswa: Putra ${putraCount}, Putri ${putriCount})!`, 'success');
+}
+
 // Global Window Bindings
 window.getNikAnomalyStatus = getNikAnomalyStatus;
 window.isSiswaIdentitasComplete = isSiswaIdentitasComplete;
@@ -9763,6 +10293,13 @@ window.renderAbsensiTtdTable = renderAbsensiTtdTable;
 window.toggleSelectAllTtd = toggleSelectAllTtd;
 window.bulkAbsenMinumTtd = bulkAbsenMinumTtd;
 window.exportTtdToExcel = exportTtdToExcel;
+window.openLaporanCekHbModal = openLaporanCekHbModal;
+window.closeLaporanCekHbModal = closeLaporanCekHbModal;
+window.onHbTahunFilterChange = onHbTahunFilterChange;
+window.onHbSekolahFilterChange = onHbSekolahFilterChange;
+window.filterHbGender = filterHbGender;
+window.renderLaporanCekHbModal = renderLaporanCekHbModal;
+window.exportLaporanCekHbToXLSX = exportLaporanCekHbToXLSX;
 window.isStudentInBankData = isStudentInBankData;
 window.setIdentitasFieldsLockState = setIdentitasFieldsLockState;
 window.updateBankDataBadgeStatus = updateBankDataBadgeStatus;
