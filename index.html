@@ -2318,10 +2318,15 @@
                 style="background: linear-gradient(135deg, #0284c7, #0369a1); color: #fff; font-weight: 700; border: none; box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);">
                 <i class="bi bi-file-earmark-medical-fill"></i> Cetak Laporan Hasil
               </button>
-              <button class="btn" id="btnLaporanCekHbSekolah" onclick="openLaporanCekHbModal()"
+              <button class="btn" id="btnLaporanCekHbSekolah" onclick="openLaporanCekHbModal('siswa')"
                 title="Download Laporan & Rekap Jumlah Siswa yang Sudah Diperiksa Hb (Putra / Putri)"
                 style="background: linear-gradient(135deg, #e11d48, #be123c); color: #fff; font-weight: 700; border: none; box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25);">
                 <i class="bi bi-droplet-fill"></i> Download Laporan Cek Hb
+              </button>
+              <button class="btn" id="btnRekapCekHbSekolah" onclick="openLaporanCekHbModal('rekap')"
+                title="Laporan Rekap Anemia Per Sekolah (Sheet Terpisah SMP & SMA)"
+                style="background: linear-gradient(135deg, #7c3aed, #6d28d9); color: #fff; font-weight: 700; border: none; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.25);">
+                <i class="bi bi-table"></i> Rekap Cek Hb Per Sekolah (SMP/SMA)
               </button>
               <button class="btn btn-secondary" id="btnRefreshSekolah" onclick="fetchSekolahRecordsFromCloud(true)">
                 <i class="bi bi-arrow-clockwise"></i> Refresh Data
@@ -7707,14 +7712,24 @@
               </div>
             </div>
           </div>
-          <div style="display: flex; gap: 8px; align-items: center;">
-            <button type="button" class="btn btn-sm btn-emerald" onclick="exportLaporanCekHbToXLSX()" style="padding: 8px 15px; font-weight: 800; font-size: 12.5px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 3px 8px rgba(16,185,129,0.25);">
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <button type="button" id="btnDownloadHbActiveExcel" class="btn btn-sm btn-emerald" onclick="downloadActiveHbReportExcel()" style="padding: 8px 15px; font-weight: 800; font-size: 12.5px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 3px 8px rgba(16,185,129,0.25);">
               <i class="bi bi-file-earmark-excel-fill"></i> Download Excel (.xlsx)
             </button>
-            <button type="button" class="btn btn-sm btn-secondary" onclick="renderLaporanCekHbModal()" style="padding: 8px 12px; font-weight: 700; font-size: 12px; border-radius: 8px;">
+            <button type="button" class="btn btn-sm btn-secondary" onclick="renderActiveHbModalTab()" style="padding: 8px 12px; font-weight: 700; font-size: 12px; border-radius: 8px;">
               <i class="bi bi-arrow-clockwise"></i> Refresh
             </button>
           </div>
+        </div>
+
+        <!-- Mode Tabs inside Modal: Per Siswa vs Rekap Per Sekolah (SMP / SMA) -->
+        <div style="display: flex; gap: 8px; margin-bottom: 14px; border-bottom: 2px solid #f1f5f9; padding-bottom: 10px; flex-wrap: wrap;" id="hbModalTabsBar">
+          <button type="button" id="tabBtnHbSiswa" class="btn btn-sm hb-modal-tab-btn active" onclick="switchHbModalTab('siswa')" style="border-radius: 9px; font-weight: 800; font-size: 12.5px; padding: 7px 14px; background: #e11d48; color: #fff; border: none; display: inline-flex; align-items: center; gap: 6px;">
+            <i class="bi bi-people-fill"></i> Data Per Siswa (Cek Hb)
+          </button>
+          <button type="button" id="tabBtnHbRekap" class="btn btn-sm hb-modal-tab-btn" onclick="switchHbModalTab('rekap')" style="border-radius: 9px; font-weight: 800; font-size: 12.5px; padding: 7px 14px; background: #f8fafc; color: #475569; border: 1px solid #cbd5e1; display: inline-flex; align-items: center; gap: 6px;">
+            <i class="bi bi-building-check"></i> Rekap Per Sekolah (SMP &amp; SMA)
+          </button>
         </div>
 
         <!-- Metric Summary Cards: Total, Putra, Putri, Normal, Anemia -->
@@ -7749,7 +7764,7 @@
         <!-- Filter Controls Bar -->
         <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px;">
           <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end;">
-            <div style="flex: 2; min-width: 220px;">
+            <div id="wrapHbSekolahFilter" style="flex: 2; min-width: 220px;">
               <label for="selectHbSekolahFilter" style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 3px;">
                 <i class="bi bi-building"></i> Pilih Sekolah (Sudah Cek Hb):
               </label>
@@ -7757,13 +7772,41 @@
                 <option value="all">Semua Sekolah (Sudah Cek Hb)</option>
               </select>
             </div>
-            <div style="min-width: 130px;">
+            <div id="wrapHbJenjangFilter" style="min-width: 155px; display: none;">
+              <label for="selectHbJenjangFilter" style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 3px;">Jenjang Sekolah:</label>
+              <select id="selectHbJenjangFilter" class="form-control" onchange="onHbJenjangFilterChange()" style="height: 34px; font-size: 12px; font-weight: 700; color: #6d28d9;">
+                <option value="ALL_SMP_SMA">SMP &amp; SMA (Terpisah)</option>
+                <option value="SMP">SMP / MTs Saja</option>
+                <option value="SMA">SMA / SMK / MA Saja</option>
+                <option value="SD">SD / MI Saja</option>
+                <option value="ALL">Semua Jenjang (SD/SMP/SMA)</option>
+              </select>
+            </div>
+            <div style="min-width: 125px;">
               <label for="selectHbKelasFilter" style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 3px;">Kelas:</label>
-              <select id="selectHbKelasFilter" class="form-control" onchange="renderLaporanCekHbModal()" style="height: 34px; font-size: 12px; font-weight: 600;">
+              <select id="selectHbKelasFilter" class="form-control" onchange="renderActiveHbModalTab()" style="height: 34px; font-size: 12px; font-weight: 600;">
                 <option value="">Semua Kelas</option>
               </select>
             </div>
-            <div style="min-width: 110px;">
+            <div id="wrapHbBulanFilter" style="min-width: 130px; display: none;">
+              <label for="selectHbBulanFilter" style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 3px;">Bulan Pemeriksaan:</label>
+              <select id="selectHbBulanFilter" class="form-control" onchange="renderActiveHbModalTab()" style="height: 34px; font-size: 12px; font-weight: 600;">
+                <option value="all">Semua Bulan</option>
+                <option value="01">Januari</option>
+                <option value="02">Februari</option>
+                <option value="03">Maret</option>
+                <option value="04">April</option>
+                <option value="05">Mei</option>
+                <option value="06">Juni</option>
+                <option value="07">Juli</option>
+                <option value="08">Agustus</option>
+                <option value="09">September</option>
+                <option value="10">Oktober</option>
+                <option value="11">November</option>
+                <option value="12">Desember</option>
+              </select>
+            </div>
+            <div style="min-width: 105px;">
               <label for="selectHbTahunFilter" style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 3px;">Tahun CKG:</label>
               <select id="selectHbTahunFilter" class="form-control" onchange="onHbTahunFilterChange()" style="height: 34px; font-size: 12px; font-weight: 700; color: #1e40af;">
                 <option value="2026" selected>2026</option>
@@ -7772,15 +7815,22 @@
                 <option value="all">Semua Tahun</option>
               </select>
             </div>
-            <div style="min-width: 170px;">
+            <div id="wrapHbKategoriFilter" style="min-width: 165px;">
               <label for="selectHbKategoriFilter" style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 3px;">Kategori Hasil Hb:</label>
-              <select id="selectHbKategoriFilter" class="form-control" onchange="renderLaporanCekHbModal()" style="height: 34px; font-size: 12px; font-weight: 600;">
+              <select id="selectHbKategoriFilter" class="form-control" onchange="renderActiveHbModalTab()" style="height: 34px; font-size: 12px; font-weight: 600;">
                 <option value="all">Semua Hasil Hb</option>
                 <option value="normal">Normal (Tidak Anemia)</option>
                 <option value="anemia">Anemia (Semua Derajat)</option>
                 <option value="ringan">Anemia Ringan</option>
                 <option value="sedang">Anemia Sedang</option>
                 <option value="berat">Anemia Berat</option>
+              </select>
+            </div>
+            <div id="wrapHbSchoolScopeFilter" style="min-width: 195px; display: none;">
+              <label for="selectHbSchoolScope" style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 3px;">Tampilkan Sekolah:</label>
+              <select id="selectHbSchoolScope" class="form-control" onchange="renderActiveHbModalTab()" style="height: 34px; font-size: 12px; font-weight: 600;">
+                <option value="examined">Sudah Diperiksa Hb Saja</option>
+                <option value="all_with_sasaran">Semua Sekolah (Termasuk 0 Skrining)</option>
               </select>
             </div>
           </div>
@@ -7794,13 +7844,13 @@
             </div>
 
             <div style="flex: 1; display: flex; justify-content: flex-end; min-width: 220px;">
-              <input type="text" id="searchHbInput" class="form-control" placeholder="Cari nama siswa / NIK / sekolah..." oninput="renderLaporanCekHbModal()" style="max-width: 260px; height: 32px; font-size: 12px;">
+              <input type="text" id="searchHbInput" class="form-control" placeholder="Cari nama siswa / NIK / sekolah..." oninput="renderActiveHbModalTab()" style="max-width: 260px; height: 32px; font-size: 12px;">
             </div>
           </div>
         </div>
 
-        <!-- Table Preview Siswa Sudah Cek Hb -->
-        <div style="overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 10px;">
+        <!-- TAB PANEL 1: Table Preview Siswa Sudah Cek Hb -->
+        <div id="panelHbSiswaPreview" style="overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 10px;">
           <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
             <thead>
               <tr style="background: #fff1f2; color: #881337; font-weight: 800; border-bottom: 2px solid #fda4af;">
@@ -7819,6 +7869,13 @@
               <!-- Dinamis via JS -->
             </tbody>
           </table>
+        </div>
+
+        <!-- TAB PANEL 2: Rekap Per Sekolah (SMP / SMA / SD) Format Resmi Anemia -->
+        <div id="panelHbRekapSekolahPreview" style="display: none;">
+          <div id="rekapSekolahHbContainer" style="display: flex; flex-direction: column; gap: 18px;">
+            <!-- Dinamis via JS -->
+          </div>
         </div>
       </div>
     </div>

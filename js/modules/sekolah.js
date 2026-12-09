@@ -9747,6 +9747,13 @@ function exportTtdToExcel() {
 // ==========================================================================
 
 let currentHbGenderFilter = 'all';
+let currentHbModalTab = 'siswa';
+
+const HB_BULAN_NAMES = {
+  '01': 'JANUARI', '02': 'FEBRUARI', '03': 'MARET', '04': 'APRIL',
+  '05': 'MEI', '06': 'JUNI', '07': 'JULI', '08': 'AGUSTUS',
+  '09': 'SEPTEMBER', '10': 'OKTOBER', '11': 'NOVEMBER', '12': 'DESEMBER'
+};
 
 function isSekolahSiswaPutri(r) {
   const g = String(r?.jk || '').trim().toUpperCase();
@@ -9982,7 +9989,7 @@ function getFilteredHbReportEntries() {
   return entries;
 }
 
-function openLaporanCekHbModal() {
+function openLaporanCekHbModal(initialTab = 'siswa') {
   const modal = document.getElementById('modalLaporanCekHb');
   if (!modal) return;
 
@@ -10005,13 +10012,25 @@ function openLaporanCekHbModal() {
   const selKat = document.getElementById('selectHbKategoriFilter');
   if (selKat) selKat.value = 'all';
 
+  const selBulan = document.getElementById('selectHbBulanFilter');
+  if (selBulan) selBulan.value = 'all';
+
+  const selJenjang = document.getElementById('selectHbJenjangFilter');
+  if (selJenjang) selJenjang.value = 'ALL_SMP_SMA';
+
+  const selScope = document.getElementById('selectHbSchoolScope');
+  if (selScope) selScope.value = 'examined';
+
   const searchInput = document.getElementById('searchHbInput');
   if (searchInput) searchInput.value = '';
 
   const currentMainSekolah = (document.getElementById('filterSelectSekolah')?.value || '').trim();
   populateHbSekolahDropdown(currentMainSekolah);
   populateHbKelasDropdown();
-  filterHbGender('all');
+
+  currentHbModalTab = (initialTab === 'rekap') ? 'rekap' : 'siswa';
+  currentHbGenderFilter = 'all';
+  switchHbModalTab(currentHbModalTab);
 
   modal.classList.add('active', 'open');
   modal.style.display = 'flex';
@@ -10025,25 +10044,64 @@ function closeLaporanCekHbModal() {
   }
 }
 
-function onHbTahunFilterChange() {
-  const prevSchool = document.getElementById('selectHbSekolahFilter')?.value || '';
-  populateHbSekolahDropdown(prevSchool === 'all' ? '' : prevSchool);
-  populateHbKelasDropdown();
-  renderLaporanCekHbModal();
+function switchHbModalTab(tabName = 'siswa') {
+  currentHbModalTab = (tabName === 'rekap') ? 'rekap' : 'siswa';
+
+  const tabBtnSiswa = document.getElementById('tabBtnHbSiswa');
+  const tabBtnRekap = document.getElementById('tabBtnHbRekap');
+  const panelSiswa = document.getElementById('panelHbSiswaPreview');
+  const panelRekap = document.getElementById('panelHbRekapSekolahPreview');
+
+  const wrapSekolah = document.getElementById('wrapHbSekolahFilter');
+  const wrapKategori = document.getElementById('wrapHbKategoriFilter');
+  const wrapJenjang = document.getElementById('wrapHbJenjangFilter');
+  const wrapBulan = document.getElementById('wrapHbBulanFilter');
+  const wrapScope = document.getElementById('wrapHbSchoolScopeFilter');
+  const btnDownload = document.getElementById('btnDownloadHbActiveExcel');
+
+  const isRekap = currentHbModalTab === 'rekap';
+
+  if (tabBtnSiswa && tabBtnRekap) {
+    tabBtnSiswa.style.background = isRekap ? '#f8fafc' : '#e11d48';
+    tabBtnSiswa.style.color = isRekap ? '#475569' : '#ffffff';
+    tabBtnSiswa.style.border = isRekap ? '1px solid #cbd5e1' : 'none';
+
+    tabBtnRekap.style.background = isRekap ? '#7c3aed' : '#f8fafc';
+    tabBtnRekap.style.color = isRekap ? '#ffffff' : '#475569';
+    tabBtnRekap.style.border = isRekap ? 'none' : '1px solid #cbd5e1';
+  }
+
+  if (panelSiswa) panelSiswa.style.display = isRekap ? 'none' : 'block';
+  if (panelRekap) panelRekap.style.display = isRekap ? 'block' : 'none';
+
+  if (wrapSekolah) wrapSekolah.style.display = isRekap ? 'none' : 'block';
+  if (wrapKategori) wrapKategori.style.display = isRekap ? 'none' : 'block';
+  if (wrapJenjang) wrapJenjang.style.display = isRekap ? 'block' : 'none';
+  if (wrapBulan) wrapBulan.style.display = isRekap ? 'block' : 'none';
+  if (wrapScope) wrapScope.style.display = isRekap ? 'block' : 'none';
+
+  if (btnDownload) {
+    btnDownload.innerHTML = isRekap
+      ? '<i class="bi bi-file-earmark-excel-fill"></i> Download Excel Rekap (SMP/SMA)'
+      : '<i class="bi bi-file-earmark-excel-fill"></i> Download Excel (.xlsx)';
+  }
+
+  if (isRekap) {
+    populateHbRekapKelasDropdown();
+  } else {
+    populateHbKelasDropdown();
+  }
+  syncHbGenderPillsUI();
+  renderActiveHbModalTab();
 }
 
-function onHbSekolahFilterChange() {
-  populateHbKelasDropdown();
-  renderLaporanCekHbModal();
-}
-
-function filterHbGender(gender) {
-  currentHbGenderFilter = gender || 'all';
+function syncHbGenderPillsUI() {
   const pills = document.querySelectorAll('#pillsHbGenderFilter .hb-gender-pill');
+  const activeColor = currentHbModalTab === 'rekap' ? '#7c3aed' : '#e11d48';
   pills.forEach(p => {
     if (p.getAttribute('data-gender') === currentHbGenderFilter) {
       p.classList.add('active');
-      p.style.background = '#e11d48';
+      p.style.background = activeColor;
       p.style.color = '#ffffff';
       p.style.border = 'none';
     } else {
@@ -10053,7 +10111,49 @@ function filterHbGender(gender) {
       p.style.border = '1px solid #cbd5e1';
     }
   });
-  renderLaporanCekHbModal();
+}
+
+function renderActiveHbModalTab() {
+  if (currentHbModalTab === 'rekap') {
+    renderRekapSekolahHbModal();
+  } else {
+    renderLaporanCekHbModal();
+  }
+}
+
+function downloadActiveHbReportExcel() {
+  if (currentHbModalTab === 'rekap') {
+    exportRekapSekolahHbToXLSX();
+  } else {
+    exportLaporanCekHbToXLSX();
+  }
+}
+
+function onHbTahunFilterChange() {
+  const prevSchool = document.getElementById('selectHbSekolahFilter')?.value || '';
+  populateHbSekolahDropdown(prevSchool === 'all' ? '' : prevSchool);
+  if (currentHbModalTab === 'rekap') {
+    populateHbRekapKelasDropdown();
+  } else {
+    populateHbKelasDropdown();
+  }
+  renderActiveHbModalTab();
+}
+
+function onHbJenjangFilterChange() {
+  populateHbRekapKelasDropdown();
+  renderActiveHbModalTab();
+}
+
+function onHbSekolahFilterChange() {
+  populateHbKelasDropdown();
+  renderActiveHbModalTab();
+}
+
+function filterHbGender(gender) {
+  currentHbGenderFilter = gender || 'all';
+  syncHbGenderPillsUI();
+  renderActiveHbModalTab();
 }
 
 function renderLaporanCekHbModal() {
@@ -10272,6 +10372,602 @@ function exportLaporanCekHbToXLSX() {
   showToast(`Laporan Cek Hb berhasil diunduh (${entries.length} siswa: Putra ${putraCount}, Putri ${putriCount})!`, 'success');
 }
 
+function detectSekolahLevel(schoolName, sampleRecords = []) {
+  const upper = String(schoolName || '').trim().toUpperCase();
+  const masterMatch = MASTER_SARANA_SEKOLAH.find(m => String(m.nama || '').trim().toUpperCase() === upper);
+  if (masterMatch?.level) {
+    const lvl = String(masterMatch.level).trim().toUpperCase();
+    if (lvl.includes('SMA') || lvl.includes('SMK') || lvl === 'MA') return 'SMA';
+    if (lvl.includes('SMP') || lvl.includes('MTS')) return 'SMP';
+    if (lvl.includes('SD') || lvl === 'MI') return 'SD';
+  }
+
+  if (/\b(SMA|SMAN|SMAS|SMK|SMKN|SMKS|MA|MAN|MAS|ALIYAH)\b/.test(upper)) return 'SMA';
+  if (/\b(SMP|SMPN|SMPS|MTS|MTSS|MTSN|TSANAWIYAH)\b/.test(upper)) return 'SMP';
+  if (/\b(SD|SDN|SDIT|SDS|MI|MIN|MIS|IBTIDAIYAH)\b/.test(upper)) return 'SD';
+
+  for (const r of sampleRecords) {
+    const kls = String(r?.kelas || '').trim().toUpperCase();
+    const num = parseInt(kls.replace(/\D/g, ''), 10);
+    if (num >= 10 && num <= 12) return 'SMA';
+    if (/^(X|XI|XII)\b/.test(kls)) return 'SMA';
+    if (num >= 7 && num <= 9) return 'SMP';
+    if (/^(VII|VIII|IX)\b/.test(kls)) return 'SMP';
+    if (num >= 1 && num <= 6) return 'SD';
+  }
+
+  return 'LAINNYA';
+}
+
+function getAllowedLevelsForJenjangFilter(jenjangVal) {
+  if (jenjangVal === 'SMP') return ['SMP'];
+  if (jenjangVal === 'SMA') return ['SMA'];
+  if (jenjangVal === 'SD') return ['SD'];
+  if (jenjangVal === 'ALL') return ['SD', 'SMP', 'SMA', 'LAINNYA'];
+  return ['SMP', 'SMA']; // default ALL_SMP_SMA
+}
+
+function isRecordMatchingYearForSasaran(r, chosenTahun) {
+  if (!chosenTahun || chosenTahun === 'all') return true;
+  const recYear = String(r.tahun_skrining || (r.tanggal_entry ? r.tanggal_entry.substring(0, 4) : '2026')).trim();
+  if (recYear === chosenTahun) return true;
+  if (Array.isArray(r.riwayat_pemeriksaan) && r.riwayat_pemeriksaan.length > 0) {
+    return r.riwayat_pemeriksaan.some(h => {
+      const hy = String(h.tahun || (h.tanggal_pemeriksaan ? h.tanggal_pemeriksaan.substring(0, 4) : '') || h.tahun_ajaran || '').trim();
+      return hy === chosenTahun || hy.includes(chosenTahun);
+    });
+  }
+  return false;
+}
+
+function populateHbRekapKelasDropdown() {
+  const selKelas = document.getElementById('selectHbKelasFilter');
+  if (!selKelas) return;
+
+  const chosenJenjang = (document.getElementById('selectHbJenjangFilter')?.value || 'ALL_SMP_SMA').trim();
+  const chosenTahun = (document.getElementById('selectHbTahunFilter')?.value || '2026').trim();
+  const allowedLevels = new Set(getAllowedLevelsForJenjangFilter(chosenJenjang));
+  const prevKelas = (selKelas.value || '').trim().toUpperCase();
+
+  const portalType = (sessionStorage.getItem('ckg_portal_type') || '').toLowerCase();
+  const schoolAccountName = (sessionStorage.getItem('ckg_user_name') || '').trim().toUpperCase();
+  const lockedSchool = (portalType === 'sekolah' && schoolAccountName) ? schoolAccountName : '';
+
+  const schoolSamples = new Map();
+  sekolahRecords.forEach(r => {
+    const sch = String(r.sekolah || '').trim().toUpperCase();
+    if (!sch) return;
+    if (!schoolSamples.has(sch)) schoolSamples.set(sch, []);
+    schoolSamples.get(sch).push(r);
+  });
+
+  const kelasSet = new Set();
+  sekolahRecords.forEach(r => {
+    const sch = String(r.sekolah || '').trim().toUpperCase();
+    if (!sch) return;
+    if (lockedSchool && sch !== lockedSchool) return;
+    if (!isRecordMatchingYearForSasaran(r, chosenTahun)) return;
+    const lvl = detectSekolahLevel(sch, schoolSamples.get(sch) || []);
+    if (!allowedLevels.has(lvl)) return;
+    if (r.kelas && String(r.kelas).trim()) kelasSet.add(String(r.kelas).trim());
+  });
+
+  const sortedClasses = Array.from(kelasSet).sort((a, b) => {
+    const numA = parseInt(a.replace(/\D/g, ''), 10) || 0;
+    const numB = parseInt(b.replace(/\D/g, ''), 10) || 0;
+    return numA - numB || a.localeCompare(b);
+  });
+
+  let html = '<option value="">Semua Kelas</option>';
+  sortedClasses.forEach(k => {
+    html += `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`;
+  });
+  selKelas.innerHTML = html;
+
+  if (prevKelas && sortedClasses.some(k => k.toUpperCase() === prevKelas)) {
+    selKelas.value = prevKelas;
+  } else {
+    selKelas.value = '';
+  }
+}
+
+function buildRekapSekolahHbData() {
+  const chosenJenjang = (document.getElementById('selectHbJenjangFilter')?.value || 'ALL_SMP_SMA').trim();
+  const chosenKelas = (document.getElementById('selectHbKelasFilter')?.value || '').trim().toUpperCase();
+  const chosenBulan = (document.getElementById('selectHbBulanFilter')?.value || 'all').trim();
+  const chosenTahun = (document.getElementById('selectHbTahunFilter')?.value || '2026').trim();
+  const schoolScope = (document.getElementById('selectHbSchoolScope')?.value || 'examined').trim();
+  const searchQuery = (document.getElementById('searchHbInput')?.value || '').trim().toLowerCase();
+
+  const portalType = (sessionStorage.getItem('ckg_portal_type') || '').toLowerCase();
+  const schoolAccountName = (sessionStorage.getItem('ckg_user_name') || '').trim().toUpperCase();
+  const lockedSchool = (portalType === 'sekolah' && schoolAccountName) ? schoolAccountName : '';
+
+  const allowedLevels = getAllowedLevelsForJenjangFilter(chosenJenjang);
+  const schoolBuckets = new Map();
+
+  const ensureBucket = (schUpper, sampleRec) => {
+    if (!schoolBuckets.has(schUpper)) {
+      schoolBuckets.set(schUpper, {
+        schoolName: schUpper,
+        samples: [],
+        sasaranTotal: 0,
+        sasaranPutra: 0,
+        sasaranPutri: 0,
+        skriningTotal: 0,
+        skriningPutra: 0,
+        skriningPutri: 0,
+        normal: 0,
+        normalPutra: 0,
+        normalPutri: 0,
+        ringan: 0,
+        sedang: 0,
+        berat: 0,
+        totalAnemia: 0,
+        anemiaPutra: 0,
+        anemiaPutri: 0
+      });
+    }
+    const b = schoolBuckets.get(schUpper);
+    if (sampleRec && b.samples.length < 5) b.samples.push(sampleRec);
+    return b;
+  };
+
+  for (const r of sekolahRecords) {
+    const sch = String(r.sekolah || '').trim().toUpperCase();
+    if (!sch) continue;
+    if (lockedSchool && sch !== lockedSchool) continue;
+    if (chosenKelas && String(r.kelas || '').trim().toUpperCase() !== chosenKelas) continue;
+
+    const isPutri = isSekolahSiswaPutri(r);
+    if (currentHbGenderFilter === 'L' && isPutri) continue;
+    if (currentHbGenderFilter === 'P' && !isPutri) continue;
+
+    const matchYear = isRecordMatchingYearForSasaran(r, chosenTahun);
+    const hbInfo = getEffectiveHbExamInfo(r, chosenTahun);
+
+    if (!matchYear && !hbInfo) continue;
+
+    const bucket = ensureBucket(sch, r);
+    if (matchYear) {
+      bucket.sasaranTotal++;
+      if (isPutri) bucket.sasaranPutri++;
+      else bucket.sasaranPutra++;
+    }
+
+    if (hbInfo) {
+      let matchBulan = true;
+      if (chosenBulan && chosenBulan !== 'all') {
+        const tglStr = String(hbInfo.tanggal || '');
+        const mMatch = tglStr.match(/^\d{4}-(\d{2})/);
+        matchBulan = !!(mMatch && mMatch[1] === chosenBulan);
+      }
+      if (!matchBulan) continue;
+
+      const ageObj = calculateRealtimeAge(r.tanggal_lahir);
+      const age = ageObj ? ageObj.years : 12;
+      const jkCode = isPutri ? 'P' : 'L';
+      const katLabel = getKategoriHb(hbInfo.hbNum, age, jkCode) || r.kategori_hb || 'Normal (Tidak Anemia)';
+      const katGroup = getHbCategoryGroup(katLabel);
+
+      bucket.skriningTotal++;
+      if (isPutri) bucket.skriningPutri++;
+      else bucket.skriningPutra++;
+
+      if (katGroup === 'normal') {
+        bucket.normal++;
+        if (isPutri) bucket.normalPutri++;
+        else bucket.normalPutra++;
+      } else if (katGroup === 'ringan' || katGroup === 'sedang' || katGroup === 'berat') {
+        bucket[katGroup]++;
+        bucket.totalAnemia++;
+        if (isPutri) bucket.anemiaPutri++;
+        else bucket.anemiaPutra++;
+      }
+    }
+  }
+
+  // Filter master sekolah jika menampilkan semua termasuk 0 skrining
+  if (schoolScope === 'all_with_sasaran') {
+    MASTER_SARANA_SEKOLAH.forEach(m => {
+      const sch = String(m.nama || '').trim().toUpperCase();
+      if (!sch) return;
+      if (lockedSchool && sch !== lockedSchool) return;
+      ensureBucket(sch, null);
+    });
+  }
+
+  const levelSections = {};
+  allowedLevels.forEach(lvl => { levelSections[lvl] = []; });
+
+  for (const b of schoolBuckets.values()) {
+    const lvl = detectSekolahLevel(b.schoolName, b.samples);
+    if (!levelSections[lvl]) continue;
+    if (searchQuery && !b.schoolName.toLowerCase().includes(searchQuery)) continue;
+    if (schoolScope === 'examined' && b.skriningTotal === 0) continue;
+    if (schoolScope === 'all_with_sasaran' && b.sasaranTotal === 0 && b.skriningTotal === 0) continue;
+    b.level = lvl;
+    levelSections[lvl].push(b);
+  }
+
+  Object.keys(levelSections).forEach(lvl => {
+    levelSections[lvl].sort((a, b) => a.schoolName.localeCompare(b.schoolName));
+  });
+
+  const sections = [];
+  for (const lvl of allowedLevels) {
+    const rows = levelSections[lvl] || [];
+    if (rows.length === 0 && chosenJenjang === 'ALL' && lvl === 'LAINNYA') continue;
+    const totals = rows.reduce((acc, r) => {
+      acc.sasaran += r.sasaranTotal;
+      acc.sasaranPutra += r.sasaranPutra;
+      acc.sasaranPutri += r.sasaranPutri;
+      acc.skrining += r.skriningTotal;
+      acc.skriningPutra += r.skriningPutra;
+      acc.skriningPutri += r.skriningPutri;
+      acc.normal += r.normal;
+      acc.normalPutra += r.normalPutra;
+      acc.normalPutri += r.normalPutri;
+      acc.ringan += r.ringan;
+      acc.sedang += r.sedang;
+      acc.berat += r.berat;
+      acc.totalAnemia += r.totalAnemia;
+      acc.anemiaPutra += r.anemiaPutra;
+      acc.anemiaPutri += r.anemiaPutri;
+      return acc;
+    }, {
+      sasaran: 0, sasaranPutra: 0, sasaranPutri: 0,
+      skrining: 0, skriningPutra: 0, skriningPutri: 0,
+      normal: 0, normalPutra: 0, normalPutri: 0,
+      ringan: 0, sedang: 0, berat: 0,
+      totalAnemia: 0, anemiaPutra: 0, anemiaPutri: 0
+    });
+    sections.push({ level: lvl, rows, totals });
+  }
+
+  return {
+    chosenJenjang,
+    chosenKelas,
+    chosenBulan,
+    chosenTahun,
+    schoolScope,
+    sections
+  };
+}
+
+function calcAnemiaPctNum(count, denominator) {
+  if (!denominator || denominator <= 0) return 0;
+  return Number(((count / denominator) * 100).toFixed(2));
+}
+
+function formatAnemiaPctId(count, denominator) {
+  if (!denominator || denominator <= 0) return '0,00';
+  return ((count / denominator) * 100).toFixed(2).replace('.', ',');
+}
+
+function renderRekapSekolahHbModal() {
+  const container = document.getElementById('rekapSekolahHbContainer');
+  if (!container) return;
+
+  const data = buildRekapSekolahHbData();
+  const badgeLbl = document.getElementById('badgeCekHbSekolahLabel');
+  if (badgeLbl) {
+    const lvlMap = { ALL_SMP_SMA: 'SMP & SMA', SMP: 'SMP / MTs', SMA: 'SMA / SMK / MA', SD: 'SD / MI', ALL: 'Semua Jenjang' };
+    badgeLbl.textContent = `Rekap ${lvlMap[data.chosenJenjang] || 'Per Sekolah'}`;
+  }
+
+  let grandTotal = 0;
+  let grandPutra = 0;
+  let grandPutri = 0;
+  let grandNormal = 0;
+  let grandNormalPutra = 0;
+  let grandNormalPutri = 0;
+  let grandAnemia = 0;
+  let grandAnemiaPutra = 0;
+  let grandAnemiaPutri = 0;
+  let grandSchoolCount = 0;
+
+  data.sections.forEach(sec => {
+    grandSchoolCount += sec.rows.length;
+    grandTotal += sec.totals.skrining;
+    grandPutra += sec.totals.skriningPutra;
+    grandPutri += sec.totals.skriningPutri;
+    grandNormal += sec.totals.normal;
+    grandNormalPutra += sec.totals.normalPutra;
+    grandNormalPutri += sec.totals.normalPutri;
+    grandAnemia += sec.totals.totalAnemia;
+    grandAnemiaPutra += sec.totals.anemiaPutra;
+    grandAnemiaPutri += sec.totals.anemiaPutri;
+  });
+
+  const setTxt = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+  setTxt('statHbTotal', grandTotal.toLocaleString('id-ID'));
+  setTxt('statHbSekolahCount', `${grandSchoolCount} Sekolah`);
+  setTxt('statHbPutra', grandPutra.toLocaleString('id-ID'));
+  setTxt('statHbPutri', grandPutri.toLocaleString('id-ID'));
+  setTxt('statHbNormal', grandNormal.toLocaleString('id-ID'));
+  setTxt('statHbNormalDetail', `Putra: ${grandNormalPutra} | Putri: ${grandNormalPutri}`);
+  setTxt('statHbAnemia', grandAnemia.toLocaleString('id-ID'));
+  setTxt('statHbAnemiaDetail', `Putra: ${grandAnemiaPutra} | Putri: ${grandAnemiaPutri}`);
+
+  const genderTitle = currentHbGenderFilter === 'P'
+    ? 'REMAJA PUTRI'
+    : (currentHbGenderFilter === 'L' ? 'REMAJA PUTRA' : 'SISWA (PUTRA & PUTRI)');
+  const sasaranColTitle = currentHbGenderFilter === 'P'
+    ? `Jumlah Sasaran Putri${data.chosenKelas ? ` Kelas ${data.chosenKelas}` : ''}`
+    : (currentHbGenderFilter === 'L'
+      ? `Jumlah Sasaran Putra${data.chosenKelas ? ` Kelas ${data.chosenKelas}` : ''}`
+      : `Jumlah Sasaran${data.chosenKelas ? ` Kelas ${data.chosenKelas}` : ''}`);
+  const anemiaGroupTitle = currentHbGenderFilter === 'P' ? '% Remaja Anemia' : '% Anemia';
+  const bulanStr = (data.chosenBulan && data.chosenBulan !== 'all')
+    ? `BULAN ${HB_BULAN_NAMES[data.chosenBulan] || data.chosenBulan} `
+    : '';
+  const tahunStr = data.chosenTahun && data.chosenTahun !== 'all' ? `TAHUN ${data.chosenTahun}` : 'SEMUA TAHUN';
+
+  const nonEmptySections = data.sections.filter(s => s.rows.length > 0 || data.sections.length <= 2);
+  if (grandSchoolCount === 0) {
+    container.innerHTML = `
+      <div style="text-align: center; padding: 38px 16px; border: 1px dashed #cbd5e1; border-radius: 12px; color: #64748b; background: #f8fafc;">
+        <i class="bi bi-table" style="font-size: 30px; display: block; margin-bottom: 8px; color: #cbd5e1;"></i>
+        Belum ada sekolah yang memiliki data pemeriksaan Hb pada jenjang / filter yang dipilih.
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = nonEmptySections.map(sec => {
+    const levelLabelMap = { SMP: 'SMP / MTs', SMA: 'SMA / SMK / MA', SD: 'SD / MI', LAINNYA: 'SEKOLAH LAINNYA' };
+    const lvlHeading = levelLabelMap[sec.level] || sec.level;
+    const t = sec.totals;
+
+    const rowsHtml = sec.rows.length === 0
+      ? `<tr><td colspan="12" style="text-align: center; padding: 20px; color: #64748b;">Tidak ada sekolah jenjang ${escapeHtml(lvlHeading)} yang diperiksa Hb.</td></tr>`
+      : sec.rows.map((row, idx) => `
+          <tr style="border-bottom: 1px solid #e2e8f0;">
+            <td style="padding: 8px; text-align: center; font-weight: 600; color: #475569; border: 1px solid #e2e8f0;">${idx + 1}</td>
+            <td style="padding: 8px 10px; font-weight: 700; color: #1e293b; border: 1px solid #e2e8f0;">${escapeHtml(row.schoolName)}</td>
+            <td style="padding: 8px; text-align: center; font-weight: 700; border: 1px solid #e2e8f0;">${row.sasaranTotal}</td>
+            <td style="padding: 8px; text-align: center; font-weight: 800; color: #0f172a; border: 1px solid #e2e8f0;">
+              ${row.skriningTotal}
+              ${currentHbGenderFilter === 'all' ? `<div style="font-size: 10px; font-weight: 600; color: #64748b;">L:${row.skriningPutra} | P:${row.skriningPutri}</div>` : ''}
+            </td>
+            <td style="padding: 8px; text-align: center; border: 1px solid #e2e8f0;">${row.ringan}</td>
+            <td style="padding: 8px; text-align: center; color: #475569; border: 1px solid #e2e8f0;">${formatAnemiaPctId(row.ringan, row.skriningTotal)}</td>
+            <td style="padding: 8px; text-align: center; border: 1px solid #e2e8f0;">${row.sedang}</td>
+            <td style="padding: 8px; text-align: center; color: #475569; border: 1px solid #e2e8f0;">${formatAnemiaPctId(row.sedang, row.skriningTotal)}</td>
+            <td style="padding: 8px; text-align: center; border: 1px solid #e2e8f0;">${row.berat}</td>
+            <td style="padding: 8px; text-align: center; color: #475569; border: 1px solid #e2e8f0;">${formatAnemiaPctId(row.berat, row.skriningTotal)}</td>
+            <td style="padding: 8px; text-align: center; font-weight: 800; color: ${row.totalAnemia > 0 ? '#dc2626' : '#16a34a'}; border: 1px solid #e2e8f0;">${row.totalAnemia}</td>
+            <td style="padding: 8px; text-align: center; font-weight: 700; color: ${row.totalAnemia > 0 ? '#dc2626' : '#16a34a'}; border: 1px solid #e2e8f0;">${formatAnemiaPctId(row.totalAnemia, row.skriningTotal)}</td>
+          </tr>
+        `).join('');
+
+    return `
+      <div style="border: 1.5px solid #ddd6fe; border-radius: 12px; overflow: hidden; background: #ffffff; box-shadow: 0 2px 10px rgba(124, 58, 237, 0.06);">
+        <div style="background: linear-gradient(135deg, #f5f3ff, #ede9fe); padding: 10px 14px; border-bottom: 1px solid #ddd6fe; text-align: center;">
+          <div style="font-size: 13px; font-weight: 900; color: #4c1d95;">LAPORAN SKRINING ANEMIA ${escapeHtml(genderTitle)} (${escapeHtml(lvlHeading)})</div>
+          <div style="font-size: 11.5px; font-weight: 700; color: #5b21b6;">${escapeHtml(bulanStr + tahunStr)} — PUSKESMAS BANJARAN KOTA</div>
+        </div>
+        <div style="overflow-x: auto;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+            <thead>
+              <tr style="background: #f8fafc; color: #1e293b; font-weight: 800;">
+                <th rowspan="2" style="padding: 8px; text-align: center; border: 1px solid #cbd5e1; width: 42px;">No.</th>
+                <th rowspan="2" style="padding: 8px 10px; text-align: left; border: 1px solid #cbd5e1; min-width: 190px;">Nama Sekolah</th>
+                <th rowspan="2" style="padding: 8px; text-align: center; border: 1px solid #cbd5e1; width: 105px;">${escapeHtml(sasaranColTitle)}</th>
+                <th rowspan="2" style="padding: 8px; text-align: center; border: 1px solid #cbd5e1; width: 95px;">Jumlah Skrining</th>
+                <th colspan="6" style="padding: 6px 8px; text-align: center; border: 1px solid #cbd5e1; background: #fff1f2; color: #881337;">${escapeHtml(anemiaGroupTitle)}</th>
+                <th rowspan="2" style="padding: 8px; text-align: center; border: 1px solid #cbd5e1; width: 85px;">TOTAL ANEMIA</th>
+                <th rowspan="2" style="padding: 8px; text-align: center; border: 1px solid #cbd5e1; width: 65px;">%</th>
+              </tr>
+              <tr style="background: #fff1f2; color: #881337; font-weight: 800;">
+                <th style="padding: 6px; text-align: center; border: 1px solid #cbd5e1; width: 58px;">Ringan</th>
+                <th style="padding: 6px; text-align: center; border: 1px solid #cbd5e1; width: 58px;">%</th>
+                <th style="padding: 6px; text-align: center; border: 1px solid #cbd5e1; width: 58px;">Sedang</th>
+                <th style="padding: 6px; text-align: center; border: 1px solid #cbd5e1; width: 58px;">%</th>
+                <th style="padding: 6px; text-align: center; border: 1px solid #cbd5e1; width: 58px;">Berat</th>
+                <th style="padding: 6px; text-align: center; border: 1px solid #cbd5e1; width: 58px;">%</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+              <tr style="background: #f1f5f9; font-weight: 900; color: #0f172a;">
+                <td colspan="2" style="padding: 9px 10px; text-align: center; border: 1px solid #cbd5e1;">TOTAL (${escapeHtml(sec.level)})</td>
+                <td style="padding: 9px; text-align: center; border: 1px solid #cbd5e1;">${t.sasaran}</td>
+                <td style="padding: 9px; text-align: center; border: 1px solid #cbd5e1;">
+                  ${t.skrining}
+                  ${currentHbGenderFilter === 'all' ? `<div style="font-size: 10px; font-weight: 700; color: #475569;">L:${t.skriningPutra} | P:${t.skriningPutri}</div>` : ''}
+                </td>
+                <td style="padding: 9px; text-align: center; border: 1px solid #cbd5e1;">${t.ringan}</td>
+                <td style="padding: 9px; text-align: center; border: 1px solid #cbd5e1;">${formatAnemiaPctId(t.ringan, t.skrining)}</td>
+                <td style="padding: 9px; text-align: center; border: 1px solid #cbd5e1;">${t.sedang}</td>
+                <td style="padding: 9px; text-align: center; border: 1px solid #cbd5e1;">${formatAnemiaPctId(t.sedang, t.skrining)}</td>
+                <td style="padding: 9px; text-align: center; border: 1px solid #cbd5e1;">${t.berat}</td>
+                <td style="padding: 9px; text-align: center; border: 1px solid #cbd5e1;">${formatAnemiaPctId(t.berat, t.skrining)}</td>
+                <td style="padding: 9px; text-align: center; border: 1px solid #cbd5e1; color: #dc2626;">${t.totalAnemia}</td>
+                <td style="padding: 9px; text-align: center; border: 1px solid #cbd5e1; color: #dc2626;">${formatAnemiaPctId(t.totalAnemia, t.skrining)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function buildRekapSheetWorksheet(sec, meta) {
+  const { genderTitle, sasaranColTitle, anemiaGroupTitle, bulanStr, tahunStr } = meta;
+  const levelFull = sec.level === 'SMP' ? 'SMP / MTs' : (sec.level === 'SMA' ? 'SMA / SMK / MA' : sec.level);
+  const t = sec.totals;
+
+  const aoa = [
+    [`LAPORAN SKRINING ANEMIA ${genderTitle}${meta.chosenKelas ? ` KELAS ${meta.chosenKelas}` : ''} (${levelFull})`],
+    [`${bulanStr}${tahunStr}`],
+    ['PUSKESMAS BANJARAN KOTA'],
+    [],
+    ['No.', 'Nama Sekolah', sasaranColTitle, 'Jumlah Skrining', anemiaGroupTitle, '', '', '', '', '', 'TOTAL ANEMIA', '%'],
+    ['', '', '', '', 'Ringan', '%', 'Sedang', '%', 'Berat', '%', '', '']
+  ];
+
+  sec.rows.forEach((row, idx) => {
+    aoa.push([
+      idx + 1,
+      row.schoolName,
+      row.sasaranTotal,
+      row.skriningTotal,
+      row.ringan,
+      calcAnemiaPctNum(row.ringan, row.skriningTotal),
+      row.sedang,
+      calcAnemiaPctNum(row.sedang, row.skriningTotal),
+      row.berat,
+      calcAnemiaPctNum(row.berat, row.skriningTotal),
+      row.totalAnemia,
+      calcAnemiaPctNum(row.totalAnemia, row.skriningTotal)
+    ]);
+  });
+
+  aoa.push([
+    '',
+    'TOTAL',
+    t.sasaran,
+    t.skrining,
+    t.ringan,
+    calcAnemiaPctNum(t.ringan, t.skrining),
+    t.sedang,
+    calcAnemiaPctNum(t.sedang, t.skrining),
+    t.berat,
+    calcAnemiaPctNum(t.berat, t.skrining),
+    t.totalAnemia,
+    calcAnemiaPctNum(t.totalAnemia, t.skrining)
+  ]);
+
+  aoa.push([]);
+  const sigStartRow = aoa.length;
+  aoa.push(['Mengetahui,', '', '', '', '', '', '', '', '', '', '', '']);
+  aoa.push(['Kepala Puskesmas Banjaran Kota', '', '', '', '', '', '', '', 'Tenaga Pelaksana Gizi', '', '', '']);
+  aoa.push([]);
+  aoa.push([]);
+  aoa.push([]);
+  aoa.push(['dr. Lucy Permatasari', '', '', '', '', '', '', '', 'Sheila Nurlaila, Amd.Gz', '', '', '']);
+  aoa.push(['NIP. 19970113 200604 2 006', '', '', '', '', '', '', '', 'NIP. 19930713 202321 2 003', '', '', '']);
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!merges'] = [
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 11 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: 11 } },
+    { s: { r: 2, c: 0 }, e: { r: 2, c: 11 } },
+    { s: { r: 4, c: 0 }, e: { r: 5, c: 0 } },
+    { s: { r: 4, c: 1 }, e: { r: 5, c: 1 } },
+    { s: { r: 4, c: 2 }, e: { r: 5, c: 2 } },
+    { s: { r: 4, c: 3 }, e: { r: 5, c: 3 } },
+    { s: { r: 4, c: 4 }, e: { r: 4, c: 9 } },
+    { s: { r: 4, c: 10 }, e: { r: 5, c: 10 } },
+    { s: { r: 4, c: 11 }, e: { r: 5, c: 11 } },
+    { s: { r: sigStartRow, c: 0 }, e: { r: sigStartRow, c: 2 } },
+    { s: { r: sigStartRow + 1, c: 0 }, e: { r: sigStartRow + 1, c: 2 } },
+    { s: { r: sigStartRow + 1, c: 8 }, e: { r: sigStartRow + 1, c: 11 } },
+    { s: { r: sigStartRow + 5, c: 0 }, e: { r: sigStartRow + 5, c: 2 } },
+    { s: { r: sigStartRow + 5, c: 8 }, e: { r: sigStartRow + 5, c: 11 } },
+    { s: { r: sigStartRow + 6, c: 0 }, e: { r: sigStartRow + 6, c: 2 } },
+    { s: { r: sigStartRow + 6, c: 8 }, e: { r: sigStartRow + 6, c: 11 } }
+  ];
+  ws['!cols'] = [
+    { wch: 6 }, { wch: 32 }, { wch: 18 }, { wch: 16 },
+    { wch: 9 }, { wch: 8 }, { wch: 9 }, { wch: 8 }, { wch: 9 }, { wch: 8 },
+    { wch: 14 }, { wch: 8 }
+  ];
+  return ws;
+}
+
+function exportRekapSekolahHbToXLSX() {
+  if (typeof XLSX === 'undefined') {
+    showToast('Library SheetJS XLSX belum dimuat.', 'danger');
+    return;
+  }
+
+  const data = buildRekapSekolahHbData();
+  const totalSchools = data.sections.reduce((sum, s) => sum + s.rows.length, 0);
+  if (totalSchools === 0) {
+    showToast('Tidak ada data sekolah yang sudah diperiksa Hb untuk diunduh.', 'warning');
+    return;
+  }
+
+  const genderTitle = currentHbGenderFilter === 'P'
+    ? 'REMAJA PUTRI'
+    : (currentHbGenderFilter === 'L' ? 'REMAJA PUTRA' : 'SISWA PUTRA & PUTRI');
+  const sasaranColTitle = currentHbGenderFilter === 'P'
+    ? `Jumlah Sasaran Putri${data.chosenKelas ? ` Kelas ${data.chosenKelas}` : ''}`
+    : (currentHbGenderFilter === 'L'
+      ? `Jumlah Sasaran Putra${data.chosenKelas ? ` Kelas ${data.chosenKelas}` : ''}`
+      : `Jumlah Sasaran${data.chosenKelas ? ` Kelas ${data.chosenKelas}` : ''}`);
+  const anemiaGroupTitle = currentHbGenderFilter === 'P' ? '% Remaja Anemia' : '% Anemia';
+  const bulanStr = (data.chosenBulan && data.chosenBulan !== 'all')
+    ? `BULAN ${HB_BULAN_NAMES[data.chosenBulan] || data.chosenBulan} `
+    : '';
+  const tahunStr = data.chosenTahun && data.chosenTahun !== 'all' ? `TAHUN ${data.chosenTahun}` : 'SEMUA TAHUN';
+  const yearSuffix = data.chosenTahun && data.chosenTahun !== 'all' ? ` ${data.chosenTahun}` : '';
+
+  const wb = XLSX.utils.book_new();
+  const meta = {
+    chosenKelas: data.chosenKelas,
+    genderTitle,
+    sasaranColTitle,
+    anemiaGroupTitle,
+    bulanStr,
+    tahunStr
+  };
+
+  data.sections.forEach(sec => {
+    if (sec.rows.length === 0) return;
+    const sheetName = `${sec.level}${yearSuffix}`.slice(0, 31);
+    const ws = buildRekapSheetWorksheet(sec, meta);
+    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+  });
+
+  if (currentHbGenderFilter === 'all') {
+    const ppRows = [];
+    let no = 1;
+    let totSasL = 0; let totSkrL = 0; let totSasP = 0; let totSkrP = 0; let totAnemia = 0;
+    data.sections.forEach(sec => {
+      sec.rows.forEach(r => {
+        totSasL += r.sasaranPutra;
+        totSkrL += r.skriningPutra;
+        totSasP += r.sasaranPutri;
+        totSkrP += r.skriningPutri;
+        totAnemia += r.totalAnemia;
+        ppRows.push([
+          no++, sec.level, r.schoolName,
+          r.sasaranPutra, r.skriningPutra,
+          r.sasaranPutri, r.skriningPutri,
+          r.skriningTotal, r.totalAnemia, calcAnemiaPctNum(r.totalAnemia, r.skriningTotal)
+        ]);
+      });
+    });
+    const ppAoa = [
+      ['REKAPITULASI PEMERIKSAAN HB PUTRA & PUTRI PER SEKOLAH'],
+      [`${bulanStr}${tahunStr} — PUSKESMAS BANJARAN KOTA`],
+      [],
+      ['NO', 'JENJANG', 'NAMA SEKOLAH', 'SASARAN PUTRA (L)', 'DIPERIKSA HB PUTRA (L)', 'SASARAN PUTRI (P)', 'DIPERIKSA HB PUTRI (P)', 'TOTAL DIPERIKSA HB', 'TOTAL ANEMIA', '% ANEMIA'],
+      ...ppRows,
+      ['', '', 'TOTAL KESELURUHAN', totSasL, totSkrL, totSasP, totSkrP, totSkrL + totSkrP, totAnemia, calcAnemiaPctNum(totAnemia, totSkrL + totSkrP)]
+    ];
+    const wsPp = XLSX.utils.aoa_to_sheet(ppAoa);
+    wsPp['!cols'] = [
+      { wch: 6 }, { wch: 10 }, { wch: 32 }, { wch: 18 }, { wch: 22 },
+      { wch: 18 }, { wch: 22 }, { wch: 20 }, { wch: 15 }, { wch: 12 }
+    ];
+    XLSX.utils.book_append_sheet(wb, wsPp, 'Putra & Putri');
+  }
+
+  const tahunFile = data.chosenTahun && data.chosenTahun !== 'all' ? data.chosenTahun : 'Semua_Tahun';
+  const genderFile = currentHbGenderFilter === 'P' ? 'Putri_' : (currentHbGenderFilter === 'L' ? 'Putra_' : '');
+  XLSX.writeFile(wb, `Rekap_Skrining_Anemia_${genderFile}Per_Sekolah_${tahunFile}.xlsx`);
+  showToast(`Laporan Rekap Per Sekolah berhasil diunduh (${totalSchools} sekolah)!`, 'success');
+}
+
 // Global Window Bindings
 window.getNikAnomalyStatus = getNikAnomalyStatus;
 window.isSiswaIdentitasComplete = isSiswaIdentitasComplete;
@@ -10295,11 +10991,17 @@ window.bulkAbsenMinumTtd = bulkAbsenMinumTtd;
 window.exportTtdToExcel = exportTtdToExcel;
 window.openLaporanCekHbModal = openLaporanCekHbModal;
 window.closeLaporanCekHbModal = closeLaporanCekHbModal;
+window.switchHbModalTab = switchHbModalTab;
+window.renderActiveHbModalTab = renderActiveHbModalTab;
+window.downloadActiveHbReportExcel = downloadActiveHbReportExcel;
 window.onHbTahunFilterChange = onHbTahunFilterChange;
+window.onHbJenjangFilterChange = onHbJenjangFilterChange;
 window.onHbSekolahFilterChange = onHbSekolahFilterChange;
 window.filterHbGender = filterHbGender;
 window.renderLaporanCekHbModal = renderLaporanCekHbModal;
 window.exportLaporanCekHbToXLSX = exportLaporanCekHbToXLSX;
+window.renderRekapSekolahHbModal = renderRekapSekolahHbModal;
+window.exportRekapSekolahHbToXLSX = exportRekapSekolahHbToXLSX;
 window.isStudentInBankData = isStudentInBankData;
 window.setIdentitasFieldsLockState = setIdentitasFieldsLockState;
 window.updateBankDataBadgeStatus = updateBankDataBadgeStatus;
