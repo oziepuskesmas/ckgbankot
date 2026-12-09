@@ -9755,6 +9755,40 @@ const HB_BULAN_NAMES = {
   '09': 'SEPTEMBER', '10': 'OKTOBER', '11': 'NOVEMBER', '12': 'DESEMBER'
 };
 
+function extractKelasGradeNumber(kelasStr) {
+  const clean = String(kelasStr || '').trim().toUpperCase().replace(/^KELAS\s*/i, '').trim();
+  if (!clean) return null;
+
+  // Prioritaskan angka romawi di awal string (misal: X-1, X IPA 1, VII-A, XI-1, XII)
+  if (/^XII(?:\b|[\s\-\.\/_]|$)/.test(clean)) return 12;
+  if (/^XI(?:\b|[\s\-\.\/_]|$)/.test(clean)) return 11;
+  if (/^X(?:\b|[\s\-\.\/_]|$)/.test(clean)) return 10;
+  if (/^IX(?:\b|[\s\-\.\/_]|$)/.test(clean)) return 9;
+  if (/^VIII(?:\b|[\s\-\.\/_]|$)/.test(clean)) return 8;
+  if (/^VII(?:\b|[\s\-\.\/_]|$)/.test(clean)) return 7;
+
+  // Lalu ambil angka kelas di awal string (misal: 7, 7A, 10, 10 IPA 1)
+  const leadingNum = clean.match(/^(\d{1,2})(?=\D|$)/);
+  if (leadingNum) return parseInt(leadingNum[1], 10);
+
+  const fallbackNum = clean.match(/(\d{1,2})/);
+  return fallbackNum ? parseInt(fallbackNum[1], 10) : null;
+}
+
+function isTargetHbKelasRecord(r, level) {
+  const grade = extractKelasGradeNumber(r?.kelas);
+  if (level === 'SMP') return grade === 7;
+  if (level === 'SMA') return grade === 10;
+  return false;
+}
+
+function matchesHbKelasFilter(r, level, chosenKelas) {
+  const k = String(chosenKelas || '').trim().toUpperCase();
+  if (k === 'TARGET_7_10') return isTargetHbKelasRecord(r, level);
+  if (!k || k === 'ALL') return true;
+  return String(r?.kelas || '').trim().toUpperCase() === k;
+}
+
 function isSekolahSiswaPutri(r) {
   const g = String(r?.jk || '').trim().toUpperCase();
   return g === 'P' || g.startsWith('PEREMPUAN') || g.includes('WANITA');
@@ -9815,11 +9849,21 @@ function getHbCategoryGroup(kategoriLabel) {
 }
 
 function buildHbExaminedRecords(chosenTahun = 'all') {
+  const schoolSamples = new Map();
+  for (const rec of sekolahRecords) {
+    const sch = String(rec.sekolah || '').trim().toUpperCase();
+    if (!sch) continue;
+    if (!schoolSamples.has(sch)) schoolSamples.set(sch, []);
+    if (schoolSamples.get(sch).length < 5) schoolSamples.get(sch).push(rec);
+  }
+
   const results = [];
   for (const r of sekolahRecords) {
     const hbInfo = getEffectiveHbExamInfo(r, chosenTahun);
     if (!hbInfo) continue;
 
+    const sch = String(r.sekolah || '').trim().toUpperCase();
+    const level = detectSekolahLevel(sch, schoolSamples.get(sch) || [r]);
     const ageObj = calculateRealtimeAge(r.tanggal_lahir);
     const age = ageObj ? ageObj.years : 12;
     const isPutri = isSekolahSiswaPutri(r);
@@ -9828,6 +9872,7 @@ function buildHbExaminedRecords(chosenTahun = 'all') {
 
     results.push({
       record: r,
+      level,
       hbText: hbInfo.hbText,
       hbNum: hbInfo.hbNum,
       tahun: hbInfo.tahun,
@@ -9849,7 +9894,10 @@ function populateHbSekolahDropdown(preferredSchool = '') {
   if (!selSekolah) return;
 
   const chosenTahun = (document.getElementById('selectHbTahunFilter')?.value || '2026').trim();
-  const allHbEntries = buildHbExaminedRecords(chosenTahun);
+  const chosenKelas = (document.getElementById('selectHbKelasFilter')?.value || 'TARGET_7_10').trim().toUpperCase();
+  const allHbEntries = buildHbExaminedRecords(chosenTahun).filter(item =>
+    matchesHbKelasFilter(item.record, item.level, chosenKelas)
+  );
 
   const portalType = (sessionStorage.getItem('ckg_portal_type') || '').toLowerCase();
   const schoolAccountName = (sessionStorage.getItem('ckg_user_name') || '').trim();
@@ -9882,7 +9930,7 @@ function populateHbSekolahDropdown(preferredSchool = '') {
 
   const sortedSchools = Array.from(schoolCounts.keys()).sort();
   if (sortedSchools.length === 0) {
-    selSekolah.innerHTML = '<option value="all">Belum ada sekolah yang diperiksa Hb</option>';
+    selSekolah.innerHTML = '<option value="all">Belum ada sekolah (SMP Kls 7 / SMA Kls 10) yang diperiksa Hb</option>';
     selSekolah.value = 'all';
     return;
   }
@@ -9908,7 +9956,7 @@ function populateHbKelasDropdown() {
 
   const chosenSekolah = (document.getElementById('selectHbSekolahFilter')?.value || 'all').trim().toUpperCase();
   const chosenTahun = (document.getElementById('selectHbTahunFilter')?.value || '2026').trim();
-  const prevKelas = (selKelas.value || '').trim().toUpperCase();
+  const prevKelas = (selKelas.value ?? 'TARGET_7_10').trim();
 
   let entries = buildHbExaminedRecords(chosenTahun);
   if (chosenSekolah && chosenSekolah !== 'ALL') {
@@ -9926,22 +9974,23 @@ function populateHbKelasDropdown() {
     return numA - numB || a.localeCompare(b);
   });
 
-  let html = '<option value="">Semua Kelas</option>';
+  let html = '<option value="TARGET_7_10">SMP Kelas 7 &amp; SMA Kelas 10 (Wajib Hb)</option>';
   sortedClasses.forEach(k => {
     html += `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`;
   });
+  html += '<option value="">Semua Kelas (Termasuk Non-7/10)</option>';
   selKelas.innerHTML = html;
 
-  if (prevKelas && sortedClasses.some(k => k.toUpperCase() === prevKelas)) {
+  if (prevKelas === '' || prevKelas.toUpperCase() === 'TARGET_7_10' || sortedClasses.some(k => k.toUpperCase() === prevKelas.toUpperCase())) {
     selKelas.value = prevKelas;
   } else {
-    selKelas.value = '';
+    selKelas.value = 'TARGET_7_10';
   }
 }
 
 function getFilteredHbReportEntries() {
   const chosenSekolah = (document.getElementById('selectHbSekolahFilter')?.value || 'all').trim().toUpperCase();
-  const chosenKelas = (document.getElementById('selectHbKelasFilter')?.value || '').trim().toUpperCase();
+  const chosenKelas = (document.getElementById('selectHbKelasFilter')?.value ?? 'TARGET_7_10').trim().toUpperCase();
   const chosenTahun = (document.getElementById('selectHbTahunFilter')?.value || '2026').trim();
   const chosenKategori = (document.getElementById('selectHbKategoriFilter')?.value || 'all').trim();
   const searchQuery = (document.getElementById('searchHbInput')?.value || '').trim().toLowerCase();
@@ -9951,9 +10000,7 @@ function getFilteredHbReportEntries() {
   if (chosenSekolah && chosenSekolah !== 'ALL') {
     entries = entries.filter(it => (it.record.sekolah || '').trim().toUpperCase() === chosenSekolah);
   }
-  if (chosenKelas) {
-    entries = entries.filter(it => (it.record.kelas || '').trim().toUpperCase() === chosenKelas);
-  }
+  entries = entries.filter(it => matchesHbKelasFilter(it.record, it.level, chosenKelas));
   if (currentHbGenderFilter === 'L') {
     entries = entries.filter(it => !it.isPutri);
   } else if (currentHbGenderFilter === 'P') {
@@ -10024,9 +10071,14 @@ function openLaporanCekHbModal(initialTab = 'siswa') {
   const searchInput = document.getElementById('searchHbInput');
   if (searchInput) searchInput.value = '';
 
+  const selKelas = document.getElementById('selectHbKelasFilter');
+  if (selKelas) {
+    selKelas.innerHTML = '<option value="TARGET_7_10">SMP Kelas 7 &amp; SMA Kelas 10 (Wajib Hb)</option>';
+    selKelas.value = 'TARGET_7_10';
+  }
+
   const currentMainSekolah = (document.getElementById('filterSelectSekolah')?.value || '').trim();
   populateHbSekolahDropdown(currentMainSekolah);
-  populateHbKelasDropdown();
 
   currentHbModalTab = (initialTab === 'rekap') ? 'rekap' : 'siswa';
   currentHbGenderFilter = 'all';
@@ -10145,6 +10197,14 @@ function onHbJenjangFilterChange() {
   renderActiveHbModalTab();
 }
 
+function onHbKelasFilterChange() {
+  if (currentHbModalTab === 'siswa') {
+    const prevSchool = document.getElementById('selectHbSekolahFilter')?.value || '';
+    populateHbSekolahDropdown(prevSchool === 'all' ? '' : prevSchool);
+  }
+  renderActiveHbModalTab();
+}
+
 function onHbSekolahFilterChange() {
   populateHbKelasDropdown();
   renderActiveHbModalTab();
@@ -10250,7 +10310,10 @@ function exportLaporanCekHbToXLSX() {
   }
 
   const chosenSekolah = (document.getElementById('selectHbSekolahFilter')?.value || 'all').trim();
-  const chosenKelas = (document.getElementById('selectHbKelasFilter')?.value || '').trim();
+  const chosenKelasRaw = (document.getElementById('selectHbKelasFilter')?.value ?? 'TARGET_7_10').trim();
+  const chosenKelas = chosenKelasRaw.toUpperCase() === 'TARGET_7_10'
+    ? 'SMP Kelas 7 & SMA Kelas 10'
+    : (chosenKelasRaw || 'Semua Kelas');
   const chosenTahun = (document.getElementById('selectHbTahunFilter')?.value || '2026').trim();
   const katSelect = document.getElementById('selectHbKategoriFilter');
   const chosenKatText = katSelect?.options[katSelect.selectedIndex]?.text || 'Semua Hasil Hb';
@@ -10427,7 +10490,7 @@ function populateHbRekapKelasDropdown() {
   const chosenJenjang = (document.getElementById('selectHbJenjangFilter')?.value || 'ALL_SMP_SMA').trim();
   const chosenTahun = (document.getElementById('selectHbTahunFilter')?.value || '2026').trim();
   const allowedLevels = new Set(getAllowedLevelsForJenjangFilter(chosenJenjang));
-  const prevKelas = (selKelas.value || '').trim().toUpperCase();
+  const prevKelas = (selKelas.value ?? 'TARGET_7_10').trim();
 
   const portalType = (sessionStorage.getItem('ckg_portal_type') || '').toLowerCase();
   const schoolAccountName = (sessionStorage.getItem('ckg_user_name') || '').trim().toUpperCase();
@@ -10458,22 +10521,23 @@ function populateHbRekapKelasDropdown() {
     return numA - numB || a.localeCompare(b);
   });
 
-  let html = '<option value="">Semua Kelas</option>';
+  let html = '<option value="TARGET_7_10">SMP Kelas 7 &amp; SMA Kelas 10 (Wajib Hb)</option>';
   sortedClasses.forEach(k => {
     html += `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`;
   });
+  html += '<option value="">Semua Kelas (Termasuk Non-7/10)</option>';
   selKelas.innerHTML = html;
 
-  if (prevKelas && sortedClasses.some(k => k.toUpperCase() === prevKelas)) {
+  if (prevKelas === '' || prevKelas.toUpperCase() === 'TARGET_7_10' || sortedClasses.some(k => k.toUpperCase() === prevKelas.toUpperCase())) {
     selKelas.value = prevKelas;
   } else {
-    selKelas.value = '';
+    selKelas.value = 'TARGET_7_10';
   }
 }
 
 function buildRekapSekolahHbData() {
   const chosenJenjang = (document.getElementById('selectHbJenjangFilter')?.value || 'ALL_SMP_SMA').trim();
-  const chosenKelas = (document.getElementById('selectHbKelasFilter')?.value || '').trim().toUpperCase();
+  const chosenKelas = (document.getElementById('selectHbKelasFilter')?.value ?? 'TARGET_7_10').trim().toUpperCase();
   const chosenBulan = (document.getElementById('selectHbBulanFilter')?.value || 'all').trim();
   const chosenTahun = (document.getElementById('selectHbTahunFilter')?.value || '2026').trim();
   const schoolScope = (document.getElementById('selectHbSchoolScope')?.value || 'examined').trim();
@@ -10484,6 +10548,14 @@ function buildRekapSekolahHbData() {
   const lockedSchool = (portalType === 'sekolah' && schoolAccountName) ? schoolAccountName : '';
 
   const allowedLevels = getAllowedLevelsForJenjangFilter(chosenJenjang);
+  const schoolSamples = new Map();
+  for (const rec of sekolahRecords) {
+    const sch = String(rec.sekolah || '').trim().toUpperCase();
+    if (!sch) continue;
+    if (!schoolSamples.has(sch)) schoolSamples.set(sch, []);
+    if (schoolSamples.get(sch).length < 5) schoolSamples.get(sch).push(rec);
+  }
+
   const schoolBuckets = new Map();
 
   const ensureBucket = (schUpper, sampleRec) => {
@@ -10517,7 +10589,9 @@ function buildRekapSekolahHbData() {
     const sch = String(r.sekolah || '').trim().toUpperCase();
     if (!sch) continue;
     if (lockedSchool && sch !== lockedSchool) continue;
-    if (chosenKelas && String(r.kelas || '').trim().toUpperCase() !== chosenKelas) continue;
+
+    const lvl = detectSekolahLevel(sch, schoolSamples.get(sch) || [r]);
+    if (!matchesHbKelasFilter(r, lvl, chosenKelas)) continue;
 
     const isPutri = isSekolahSiswaPutri(r);
     if (currentHbGenderFilter === 'L' && isPutri) continue;
@@ -10696,11 +10770,14 @@ function renderRekapSekolahHbModal() {
   const genderTitle = currentHbGenderFilter === 'P'
     ? 'REMAJA PUTRI'
     : (currentHbGenderFilter === 'L' ? 'REMAJA PUTRA' : 'SISWA (PUTRA & PUTRI)');
-  const sasaranColTitle = currentHbGenderFilter === 'P'
-    ? `Jumlah Sasaran Putri${data.chosenKelas ? ` Kelas ${data.chosenKelas}` : ''}`
-    : (currentHbGenderFilter === 'L'
-      ? `Jumlah Sasaran Putra${data.chosenKelas ? ` Kelas ${data.chosenKelas}` : ''}`
-      : `Jumlah Sasaran${data.chosenKelas ? ` Kelas ${data.chosenKelas}` : ''}`);
+  const getSectionClassText = (lvl) => {
+    if (data.chosenKelas === 'TARGET_7_10') {
+      if (lvl === 'SMP') return 'KELAS 7';
+      if (lvl === 'SMA') return 'KELAS 10';
+      return '';
+    }
+    return data.chosenKelas ? `KELAS ${data.chosenKelas}` : '';
+  };
   const anemiaGroupTitle = currentHbGenderFilter === 'P' ? '% Remaja Anemia' : '% Anemia';
   const bulanStr = (data.chosenBulan && data.chosenBulan !== 'all')
     ? `BULAN ${HB_BULAN_NAMES[data.chosenBulan] || data.chosenBulan} `
@@ -10721,6 +10798,12 @@ function renderRekapSekolahHbModal() {
   container.innerHTML = nonEmptySections.map(sec => {
     const levelLabelMap = { SMP: 'SMP / MTs', SMA: 'SMA / SMK / MA', SD: 'SD / MI', LAINNYA: 'SEKOLAH LAINNYA' };
     const lvlHeading = levelLabelMap[sec.level] || sec.level;
+    const secClassText = getSectionClassText(sec.level);
+    const sasaranColTitle = currentHbGenderFilter === 'P'
+      ? `Jumlah Sasaran Putri${secClassText ? ` ${secClassText}` : ''}`
+      : (currentHbGenderFilter === 'L'
+        ? `Jumlah Sasaran Putra${secClassText ? ` ${secClassText}` : ''}`
+        : `Jumlah Sasaran${secClassText ? ` ${secClassText}` : ''}`);
     const t = sec.totals;
 
     const rowsHtml = sec.rows.length === 0
@@ -10748,7 +10831,7 @@ function renderRekapSekolahHbModal() {
     return `
       <div style="border: 1.5px solid #ddd6fe; border-radius: 12px; overflow: hidden; background: #ffffff; box-shadow: 0 2px 10px rgba(124, 58, 237, 0.06);">
         <div style="background: linear-gradient(135deg, #f5f3ff, #ede9fe); padding: 10px 14px; border-bottom: 1px solid #ddd6fe; text-align: center;">
-          <div style="font-size: 13px; font-weight: 900; color: #4c1d95;">LAPORAN SKRINING ANEMIA ${escapeHtml(genderTitle)} (${escapeHtml(lvlHeading)})</div>
+          <div style="font-size: 13px; font-weight: 900; color: #4c1d95;">LAPORAN SKRINING ANEMIA ${escapeHtml(genderTitle)}${secClassText ? ` ${escapeHtml(secClassText)}` : ''} (${escapeHtml(lvlHeading)})</div>
           <div style="font-size: 11.5px; font-weight: 700; color: #5b21b6;">${escapeHtml(bulanStr + tahunStr)} — PUSKESMAS BANJARAN KOTA</div>
         </div>
         <div style="overflow-x: auto;">
@@ -10799,12 +10882,20 @@ function renderRekapSekolahHbModal() {
 }
 
 function buildRekapSheetWorksheet(sec, meta) {
-  const { genderTitle, sasaranColTitle, anemiaGroupTitle, bulanStr, tahunStr } = meta;
+  const { genderTitle, anemiaGroupTitle, bulanStr, tahunStr, chosenKelas } = meta;
   const levelFull = sec.level === 'SMP' ? 'SMP / MTs' : (sec.level === 'SMA' ? 'SMA / SMK / MA' : sec.level);
+  const secClassText = chosenKelas === 'TARGET_7_10'
+    ? (sec.level === 'SMP' ? 'KELAS 7' : (sec.level === 'SMA' ? 'KELAS 10' : ''))
+    : (chosenKelas ? `KELAS ${chosenKelas}` : '');
+  const sasaranColTitle = currentHbGenderFilter === 'P'
+    ? `Jumlah Sasaran Putri${secClassText ? ` ${secClassText}` : ''}`
+    : (currentHbGenderFilter === 'L'
+      ? `Jumlah Sasaran Putra${secClassText ? ` ${secClassText}` : ''}`
+      : `Jumlah Sasaran${secClassText ? ` ${secClassText}` : ''}`);
   const t = sec.totals;
 
   const aoa = [
-    [`LAPORAN SKRINING ANEMIA ${genderTitle}${meta.chosenKelas ? ` KELAS ${meta.chosenKelas}` : ''} (${levelFull})`],
+    [`LAPORAN SKRINING ANEMIA ${genderTitle}${secClassText ? ` ${secClassText}` : ''} (${levelFull})`],
     [`${bulanStr}${tahunStr}`],
     ['PUSKESMAS BANJARAN KOTA'],
     [],
@@ -10996,6 +11087,7 @@ window.renderActiveHbModalTab = renderActiveHbModalTab;
 window.downloadActiveHbReportExcel = downloadActiveHbReportExcel;
 window.onHbTahunFilterChange = onHbTahunFilterChange;
 window.onHbJenjangFilterChange = onHbJenjangFilterChange;
+window.onHbKelasFilterChange = onHbKelasFilterChange;
 window.onHbSekolahFilterChange = onHbSekolahFilterChange;
 window.filterHbGender = filterHbGender;
 window.renderLaporanCekHbModal = renderLaporanCekHbModal;

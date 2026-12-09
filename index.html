@@ -7708,7 +7708,7 @@
                 <span id="badgeCekHbSekolahLabel" class="badge" style="background: #e11d48; color: #fff; font-size: 11.5px; padding: 2px 9px; border-radius: 6px;">Semua Sekolah</span>
               </div>
               <div style="font-size: 12px; color: #9f1239; margin-top: 3px;">
-                Menampilkan sekolah dan siswa yang sudah memiliki hasil pemeriksaan Hb, lengkap dengan rincian jumlah Putra &amp; Putri.
+                Menampilkan rekap &amp; BNBA siswa yang sudah diperiksa Hb (standar sasaran <strong>SMP Kelas 7 &amp; SMA Kelas 10</strong>) lengkap dengan jumlah Putra &amp; Putri.
               </div>
             </div>
           </div>
@@ -7772,20 +7772,19 @@
                 <option value="all">Semua Sekolah (Sudah Cek Hb)</option>
               </select>
             </div>
-            <div id="wrapHbJenjangFilter" style="min-width: 155px; display: none;">
+            <div id="wrapHbJenjangFilter" style="min-width: 175px; display: none;">
               <label for="selectHbJenjangFilter" style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 3px;">Jenjang Sekolah:</label>
               <select id="selectHbJenjangFilter" class="form-control" onchange="onHbJenjangFilterChange()" style="height: 34px; font-size: 12px; font-weight: 700; color: #6d28d9;">
-                <option value="ALL_SMP_SMA">SMP &amp; SMA (Terpisah)</option>
-                <option value="SMP">SMP / MTs Saja</option>
-                <option value="SMA">SMA / SMK / MA Saja</option>
-                <option value="SD">SD / MI Saja</option>
-                <option value="ALL">Semua Jenjang (SD/SMP/SMA)</option>
+                <option value="ALL_SMP_SMA">SMP (Kls 7) &amp; SMA (Kls 10)</option>
+                <option value="SMP">SMP / MTs (Kelas 7)</option>
+                <option value="SMA">SMA / SMK / MA (Kelas 10)</option>
+                <option value="ALL">Semua Jenjang (Sesuai Filter Kelas)</option>
               </select>
             </div>
-            <div style="min-width: 125px;">
-              <label for="selectHbKelasFilter" style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 3px;">Kelas:</label>
-              <select id="selectHbKelasFilter" class="form-control" onchange="renderActiveHbModalTab()" style="height: 34px; font-size: 12px; font-weight: 600;">
-                <option value="">Semua Kelas</option>
+            <div style="min-width: 175px;">
+              <label for="selectHbKelasFilter" style="font-size: 11px; font-weight: 700; color: #475569; display: block; margin-bottom: 3px;">Filter Kelas Sasaran Hb:</label>
+              <select id="selectHbKelasFilter" class="form-control" onchange="onHbKelasFilterChange()" style="height: 34px; font-size: 12px; font-weight: 700; color: #881337;">
+                <option value="TARGET_7_10">SMP Kelas 7 &amp; SMA Kelas 10</option>
               </select>
             </div>
             <div id="wrapHbBulanFilter" style="min-width: 130px; display: none;">
