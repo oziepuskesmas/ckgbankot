@@ -1240,6 +1240,34 @@
       <!-- VIEW 2: LAPORAN DATA -->
       <section id="view-laporan" class="view-panel admin-koordinator-only">
         <div class="card-panel">
+          <!-- Sub-Tab Navigation Menu Laporan -->
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 14px; margin-bottom: 18px; border-bottom: 1.5px solid #e2e8f0;">
+            <button type="button" class="btn btn-sm laporan-subtab-btn active" data-tab="bnba" onclick="switchLaporanSubTab('bnba')">
+              <i class="bi bi-file-earmark-bar-graph"></i> Rekap BNBA CKG
+            </button>
+            <button type="button" class="btn btn-sm laporan-subtab-btn" data-tab="sekolah" onclick="switchLaporanSubTab('sekolah')">
+              <i class="bi bi-building-check"></i> Laporan CKG Sekolah
+            </button>
+            <button type="button" class="btn btn-sm laporan-subtab-btn" data-tab="ptm" onclick="switchLaporanSubTab('ptm')">
+              <i class="bi bi-heart-pulse-fill"></i> Laporan PTM
+            </button>
+            <button type="button" class="btn btn-sm laporan-subtab-btn" data-tab="merokok" onclick="switchLaporanSubTab('merokok')">
+              <i class="bi bi-wind"></i> Laporan Merokok
+            </button>
+            <button type="button" class="btn btn-sm laporan-subtab-btn" data-tab="ausrem" onclick="switchLaporanSubTab('ausrem')">
+              <i class="bi bi-mortarboard-fill"></i> Laporan Ausrem
+            </button>
+            <button type="button" class="btn btn-sm laporan-subtab-btn" data-tab="rematri" onclick="switchLaporanSubTab('rematri')">
+              <i class="bi bi-person-hearts"></i> Laporan Rematri
+            </button>
+          </div>
+          <style>
+            .laporan-subtab-btn { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-weight: 700; transition: all 0.15s ease; }
+            .laporan-subtab-btn:hover { background: #e2e8f0; color: #0f172a; }
+            .laporan-subtab-btn.active { background: linear-gradient(135deg, #2563eb, #0284c7); color: #ffffff; border-color: #2563eb; box-shadow: 0 3px 10px rgba(37, 99, 235, 0.22); }
+          </style>
+
+          <div id="laporanTab-bnba">
           <div class="card-header-bar">
             <div>
               <div class="card-header-title">
@@ -1379,6 +1407,13 @@
               </tbody>
             </table>
           </div>
+          </div>
+
+          <div id="laporanTab-sekolah" style="display: none;"></div>
+          <div id="laporanTab-ptm" style="display: none;"></div>
+          <div id="laporanTab-merokok" style="display: none;"></div>
+          <div id="laporanTab-ausrem" style="display: none;"></div>
+          <div id="laporanTab-rematri" style="display: none;"></div>
 
         </div>
       </section>
@@ -7943,6 +7978,7 @@
   <script src="js/modules/ckg-gratis.js?v=6.0"></script>
   <script src="js/modules/sekolah.js?v=6.0"></script>
   <script src="js/modules/enco.js?v=6.0"></script>
+  <script src="js/modules/laporan-program.js?v=1.1"></script>
   <script src="js/modules/maps.js?v=6.0"></script>
   <script src="js/modules/ocr.js?v=6.0"></script>
   <script src="js/modules/apk-mobile.js?v=6.0"></script>
