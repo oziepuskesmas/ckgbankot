@@ -1141,10 +1141,17 @@ function populateLoginSekolahDropdown() {
       if (!list || list.length === 0) return '';
       let grpHtml = `<div class="combobox-group-header" style="padding: 6px 12px; font-size: 11px; font-weight: 800; color: #4f46e5; background: #eef2ff; border-top: 1px solid #e0e7ff; letter-spacing: 0.5px;">${label}</div>`;
       list.forEach(s => {
+        const hasPass = Boolean(s.has_password || (s.password && String(s.password).trim() !== ''));
+        const passBadge = hasPass
+          ? `<span class="badge" style="background: #dcfce7; color: #15803d; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px;"><i class="bi bi-lock-fill"></i> Pakai Sandi</span>`
+          : `<span class="badge" style="background: #fef3c7; color: #b45309; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px;"><i class="bi bi-key-fill"></i> Buat Sandi</span>`;
         grpHtml += `
           <div class="combobox-option-item login-sekolah-opt" data-name="${escapeHtml(s.nama).toLowerCase()}" onclick="selectLoginSekolahOption('${escapeHtml(s.nama)}')" style="padding: 9px 14px; font-size: 13.5px; font-weight: 700; color: #1e293b; cursor: pointer; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f1f5f9; transition: background 0.15s ease;" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='transparent'">
             <span>${escapeHtml(s.nama)}</span>
-            <span class="badge" style="background: #eff6ff; color: #2563eb; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px;">${escapeHtml(s.level || '')}</span>
+            <span style="display: inline-flex; align-items: center; gap: 5px;">
+              ${passBadge}
+              <span class="badge" style="background: #eff6ff; color: #2563eb; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px;">${escapeHtml(s.level || '')}</span>
+            </span>
           </div>
         `;
       });
@@ -1272,6 +1279,11 @@ async function handleSekolahLogin(e) {
     return;
   }
 
+  // Sinkronkan status terbaru dari server agar status has_password selalu akurat
+  if (typeof fetchMasterSekolahFromCloud === 'function') {
+    await fetchMasterSekolahFromCloud().catch(() => { });
+  }
+
   const school = MASTER_SARANA_SEKOLAH.find(s => s.nama.toUpperCase() === schoolName);
   if (!school) {
     Swal.fire({
@@ -1279,17 +1291,6 @@ async function handleSekolahLogin(e) {
       title: 'Sekolah Tidak Ditemukan',
       text: 'Data sekolah yang dipilih tidak ditemukan di database.',
       confirmButtonColor: '#dc2626'
-    });
-    return;
-  }
-
-  const hasSchoolPass = Boolean(school.has_password || (school.password && school.password.trim() !== ''));
-  if (!hasSchoolPass) {
-    Swal.fire({
-      icon: 'info',
-      title: 'Akun Belum Diaktifkan',
-      html: `Akun untuk <strong>${escapeHtml(school.nama)}</strong> belum diatur kata sandinya oleh Administrator Puskesmas.<br><br><span style="font-size:12.5px; color:#64748b;">Silakan hubungi Admin Puskesmas Banjaran Kota untuk meminta aktivasi kata sandi.</span>`,
-      confirmButtonColor: '#2563eb'
     });
     return;
   }
@@ -1304,65 +1305,165 @@ async function handleSekolahLogin(e) {
     return;
   }
 
-  // Pop-up Kata Sandi Akun Sekolah
   const isDark = document.body.classList.contains('dark-mode');
-  const result = await Swal.fire({
-    title: '<div style="font-size: 19px; font-weight: 800; color: #1e40af;"><i class="bi bi-shield-lock-fill" style="color: #2563eb;"></i> Kata Sandi Akun Sekolah</div>',
-    html: `
-      <div style="text-align: center; margin-bottom: 12px;">
-        <div style="background: #eff6ff; border: 1.5px solid #bfdbfe; border-radius: 12px; padding: 12px 16px; margin: 0 auto 12px auto; max-width: 380px;">
-          <div style="font-size: 15px; font-weight: 800; color: #1e3a8a;">${escapeHtml(school.nama)}</div>
-          <div style="font-size: 12px; color: #3b82f6; margin-top: 2px;">Tingkat ${escapeHtml(school.level || '-')} • Wilayah Puskesmas Banjaran Kota</div>
+  const hasSchoolPass = Boolean(school.has_password || (school.password && school.password.trim() !== ''));
+  let result = null;
+
+  if (!hasSchoolPass) {
+    // Belum buat password ➔ Munculkan popup buat kata sandi baru (hanya bisa dibuat sekali)
+    result = await Swal.fire({
+      title: '<div style="font-size: 18.5px; font-weight: 800; color: #b45309;"><i class="bi bi-key-fill" style="color: #d97706;"></i> Buat Password Baru Akun Sekolah</div>',
+      html: `
+        <div style="text-align: center; margin-bottom: 12px;">
+          <div style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 12px; padding: 12px 16px; margin: 0 auto 12px auto; max-width: 390px;">
+            <div style="font-size: 15px; font-weight: 800; color: #92400e;">${escapeHtml(school.nama)}</div>
+            <div style="font-size: 12px; color: #b45309; margin-top: 2px;">Tingkat ${escapeHtml(school.level || '-')} • Wilayah Puskesmas Banjaran Kota</div>
+          </div>
+          <p style="font-size: 12.5px; color: ${isDark ? '#cbd5e1' : '#475569'}; margin: 0 0 12px 0; line-height: 1.5;">
+            Akun sekolah ini belum memiliki kata sandi. Silakan buat kata sandi baru Anda sekarang.<br>
+            <strong style="color: #dc2626;">Sekali dibuat, login berikutnya wajib memakai kata sandi tersebut.</strong>
+          </p>
+          <div style="text-align: left; max-width: 340px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px;">
+            <div>
+              <label for="swalSekolahNewPass" style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">Kata Sandi Baru</label>
+              <div style="position: relative;">
+                <input type="password" id="swalSekolahNewPass" autocomplete="new-password" placeholder="Minimal 3 karakter..." style="width: 100%; box-sizing: border-box; padding: 10px 38px 10px 12px; border-radius: 9px; font-size: 14px; font-weight: 700; ${isDark ? 'background: #0f172a; color: #fff; border: 1.5px solid #334155;' : 'background: #f8fafc; border: 1.5px solid #cbd5e1;'}">
+                <button type="button" onclick="togglePasswordVisibility('swalSekolahNewPass', this)" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #64748b; cursor: pointer;"><i class="bi bi-eye-slash-fill"></i></button>
+              </div>
+            </div>
+            <div>
+              <label for="swalSekolahConfirmPass" style="font-size: 12px; font-weight: 700; display: block; margin-bottom: 4px;">Konfirmasi Kata Sandi Baru</label>
+              <div style="position: relative;">
+                <input type="password" id="swalSekolahConfirmPass" autocomplete="new-password" placeholder="Ulangi kata sandi baru..." style="width: 100%; box-sizing: border-box; padding: 10px 38px 10px 12px; border-radius: 9px; font-size: 14px; font-weight: 700; ${isDark ? 'background: #0f172a; color: #fff; border: 1.5px solid #334155;' : 'background: #f8fafc; border: 1.5px solid #cbd5e1;'}">
+                <button type="button" onclick="togglePasswordVisibility('swalSekolahConfirmPass', this)" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #64748b; cursor: pointer;"><i class="bi bi-eye-slash-fill"></i></button>
+              </div>
+            </div>
+          </div>
         </div>
-        <p style="font-size: 13px; color: ${isDark ? '#cbd5e1' : '#64748b'}; margin: 0;">
-          Masukkan kata sandi resmi yang telah diset oleh Admin Puskesmas untuk masuk ke portal:
-        </p>
-      </div>
-    `,
-    input: 'password',
-    inputPlaceholder: 'Masukkan kata sandi sekolah...',
-    inputAttributes: {
-      autocapitalize: 'off',
-      autocorrect: 'off',
-      style: `text-align: center; font-size: 16px; letter-spacing: 2px; font-weight: 700; border-radius: 10px; padding: 10px; ${isDark ? 'background: #0f172a; color: #fff; border: 1.5px solid #334155;' : 'background: #f8fafc; border: 1.5px solid #cbd5e1;'}`
-    },
-    background: isDark ? '#1e293b' : '#ffffff',
-    color: isDark ? '#ffffff' : '#0f172a',
-    showCancelButton: true,
-    confirmButtonText: '<i class="bi bi-box-arrow-in-right"></i> Masuk Sekarang',
-    cancelButtonText: 'Batal',
-    confirmButtonColor: '#2563eb',
-    cancelButtonColor: '#64748b',
-    showLoaderOnConfirm: true,
-    allowOutsideClick: () => !Swal.isLoading(),
-    preConfirm: async (inputPass) => {
-      if (!inputPass || !inputPass.trim()) {
-        Swal.showValidationMessage('Kata sandi tidak boleh kosong!');
-        return false;
-      }
-      try {
-        const res = await fetch('/api/master-sekolah/verify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ nama: school.nama, password: inputPass.trim() })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.success) {
-          Swal.showValidationMessage(data.error || 'Kata sandi yang Anda masukkan salah!');
+      `,
+      background: isDark ? '#1e293b' : '#ffffff',
+      color: isDark ? '#ffffff' : '#0f172a',
+      showCancelButton: true,
+      confirmButtonText: '<i class="bi bi-check-circle-fill"></i> Simpan Password &amp; Masuk',
+      cancelButtonText: 'Batal',
+      confirmButtonColor: '#d97706',
+      cancelButtonColor: '#64748b',
+      showLoaderOnConfirm: true,
+      allowOutsideClick: () => !Swal.isLoading(),
+      didOpen: () => {
+        const p1El = document.getElementById('swalSekolahNewPass');
+        if (p1El) setTimeout(() => p1El.focus(), 60);
+      },
+      preConfirm: async () => {
+        const p1 = (document.getElementById('swalSekolahNewPass')?.value || '').trim();
+        const p2 = (document.getElementById('swalSekolahConfirmPass')?.value || '').trim();
+        if (!p1) {
+          Swal.showValidationMessage('Kata sandi baru tidak boleh kosong!');
           return false;
         }
-        if (data.token) {
-          sessionStorage.setItem('ckg_auth_token', data.token);
+        if (p1.length < 3) {
+          Swal.showValidationMessage('Kata sandi baru minimal 3 karakter!');
+          return false;
         }
-        return data.school || school;
-      } catch (err) {
-        Swal.showValidationMessage('Gagal verifikasi kata sandi sekolah: ' + err.message);
-        return false;
+        if (p1 !== p2) {
+          Swal.showValidationMessage('Konfirmasi kata sandi tidak cocok!');
+          return false;
+        }
+        try {
+          const res = await fetch('/api/master-sekolah/setup-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nama: school.nama, password: p1 })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            if (data.already_set && typeof fetchMasterSekolahFromCloud === 'function') {
+              await fetchMasterSekolahFromCloud().catch(() => { });
+            }
+            Swal.showValidationMessage(data.error || 'Gagal menyimpan kata sandi baru.');
+            return false;
+          }
+          school.has_password = true;
+          school.password = '';
+          try {
+            localStorage.setItem('ckg_master_sekolah', JSON.stringify(MASTER_SARANA_SEKOLAH));
+          } catch (_) { }
+          populateLoginSekolahDropdown();
+          if (data.token) {
+            sessionStorage.setItem('ckg_auth_token', data.token);
+          }
+          return data.school || school;
+        } catch (err) {
+          Swal.showValidationMessage('Gagal menyimpan kata sandi sekolah: ' + err.message);
+          return false;
+        }
       }
-    }
-  });
+    });
+  } else {
+    // Sudah punya password ➔ Wajib masukkan kata sandi tersebut
+    result = await Swal.fire({
+      title: '<div style="font-size: 19px; font-weight: 800; color: #1e40af;"><i class="bi bi-shield-lock-fill" style="color: #2563eb;"></i> Kata Sandi Akun Sekolah</div>',
+      html: `
+        <div style="text-align: center; margin-bottom: 12px;">
+          <div style="background: #eff6ff; border: 1.5px solid #bfdbfe; border-radius: 12px; padding: 12px 16px; margin: 0 auto 12px auto; max-width: 380px;">
+            <div style="font-size: 15px; font-weight: 800; color: #1e3a8a;">${escapeHtml(school.nama)}</div>
+            <div style="font-size: 12px; color: #3b82f6; margin-top: 2px;">Tingkat ${escapeHtml(school.level || '-')} • Wilayah Puskesmas Banjaran Kota</div>
+          </div>
+          <p style="font-size: 13px; color: ${isDark ? '#cbd5e1' : '#64748b'}; margin: 0;">
+            Masukkan kata sandi akun sekolah Anda untuk masuk ke portal:
+          </p>
+        </div>
+      `,
+      input: 'password',
+      inputPlaceholder: 'Masukkan kata sandi sekolah...',
+      inputAttributes: {
+        autocapitalize: 'off',
+        autocorrect: 'off',
+        style: `text-align: center; font-size: 16px; letter-spacing: 2px; font-weight: 700; border-radius: 10px; padding: 10px; ${isDark ? 'background: #0f172a; color: #fff; border: 1.5px solid #334155;' : 'background: #f8fafc; border: 1.5px solid #cbd5e1;'}`
+      },
+      background: isDark ? '#1e293b' : '#ffffff',
+      color: isDark ? '#ffffff' : '#0f172a',
+      showCancelButton: true,
+      confirmButtonText: '<i class="bi bi-box-arrow-in-right"></i> Masuk Sekarang',
+      cancelButtonText: 'Batal',
+      confirmButtonColor: '#2563eb',
+      cancelButtonColor: '#64748b',
+      showLoaderOnConfirm: true,
+      allowOutsideClick: () => !Swal.isLoading(),
+      preConfirm: async (inputPass) => {
+        if (!inputPass || !inputPass.trim()) {
+          Swal.showValidationMessage('Kata sandi tidak boleh kosong!');
+          return false;
+        }
+        try {
+          const res = await fetch('/api/master-sekolah/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nama: school.nama, password: inputPass.trim() })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            if (data.needs_setup) {
+              school.has_password = false;
+              school.password = '';
+              populateLoginSekolahDropdown();
+            }
+            Swal.showValidationMessage(data.error || 'Kata sandi yang Anda masukkan salah!');
+            return false;
+          }
+          if (data.token) {
+            sessionStorage.setItem('ckg_auth_token', data.token);
+          }
+          return data.school || school;
+        } catch (err) {
+          Swal.showValidationMessage('Gagal verifikasi kata sandi sekolah: ' + err.message);
+          return false;
+        }
+      }
+    });
+  }
 
-  if (!result.isConfirmed || !result.value) return;
+  if (!result || !result.isConfirmed || !result.value) return;
   const verifiedSchool = result.value;
 
   // Login Success as Sekolah!
@@ -1372,7 +1473,6 @@ async function handleSekolahLogin(e) {
   sessionStorage.setItem('ckg_user_role', 'Sekolah');
   sessionStorage.setItem('ckg_allowed_menus', verifiedSchool.allowed_menus || '[]');
   sessionStorage.setItem('ckg_sekolah_filter', verifiedSchool.nama);
-  sessionStorage.setItem('ckg_sekolah_filter', school.nama);
 
   showLoadingOverlay('Memverifikasi Akun...', `Login sebagai ${school.nama}`);
   setTimeout(() => {

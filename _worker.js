@@ -1286,12 +1286,134 @@ export default {
       }
     }
 
+    async function ensureMasterSekolahReadyAndInitialReset(db) {
+      try {
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS master_sekolah (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nama TEXT NOT NULL UNIQUE,
+            level TEXT NOT NULL,
+            password TEXT DEFAULT '',
+            allowed_menus TEXT DEFAULT '',
+            is_active INTEGER DEFAULT 0,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+          )
+        `).run();
+      } catch (_) { }
+      try { await db.prepare("ALTER TABLE master_sekolah ADD COLUMN password TEXT DEFAULT ''").run(); } catch (_) { }
+      try { await db.prepare("ALTER TABLE master_sekolah ADD COLUMN allowed_menus TEXT DEFAULT ''").run(); } catch (_) { }
+      try { await db.prepare("ALTER TABLE master_sekolah ADD COLUMN is_active INTEGER DEFAULT 0").run(); } catch (_) { }
+
+      try {
+        await db.prepare(`
+          CREATE TABLE IF NOT EXISTS maintenance_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL,
+            updated_at TEXT
+          )
+        `).run();
+        const resetFlag = await db.prepare("SELECT value FROM maintenance_settings WHERE key = 'sekolah_passwords_reset_v1'").first();
+        if (!resetFlag) {
+          await db.prepare("UPDATE master_sekolah SET password = ''").run();
+          await db.prepare(`
+            INSERT INTO maintenance_settings (key, value, updated_at)
+            VALUES ('sekolah_passwords_reset_v1', 'done', ?)
+            ON CONFLICT(key) DO NOTHING
+          `).bind(new Date().toISOString()).run();
+        }
+      } catch (e) {
+        console.warn('[master_sekolah] initial password reset notice:', e.message);
+      }
+    }
+
+    // ROUTE: /api/master-sekolah/setup-password (Buat password sekali saat belum ada password)
+    if (url.pathname === '/api/master-sekolah/setup-password' && request.method === 'POST') {
+      if (!env.DB) {
+        return new Response(JSON.stringify({ success: false, error: 'Database D1 binding not configured' }), { status: 500, headers: corsHeaders });
+      }
+      try {
+        await ensureMasterSekolahReadyAndInitialReset(env.DB);
+        const body = await request.json();
+        const targetNama = String(body.nama || '').trim().toUpperCase();
+        const newPass = String(body.password || '').trim();
+        if (!targetNama) {
+          return new Response(JSON.stringify({ success: false, error: 'Nama sekolah diperlukan' }), { status: 400, headers: corsHeaders });
+        }
+        if (!newPass || newPass.length < 3) {
+          return new Response(JSON.stringify({ success: false, error: 'Kata sandi baru minimal 3 karakter' }), { status: 400, headers: corsHeaders });
+        }
+
+        const school = await env.DB.prepare('SELECT id, nama, level, password, allowed_menus, is_active FROM master_sekolah WHERE UPPER(nama) = ?').bind(targetNama).first();
+        if (!school) {
+          return new Response(JSON.stringify({ success: false, error: 'Data sekolah tidak ditemukan' }), { status: 404, headers: corsHeaders });
+        }
+        if (school.is_active === 0) {
+          return new Response(JSON.stringify({ success: false, error: 'Akun sekolah sedang dinonaktifkan / terkunci' }), { status: 403, headers: corsHeaders });
+        }
+        if ((school.password || '').trim() !== '') {
+          return new Response(JSON.stringify({ success: false, already_set: true, error: 'Password untuk sekolah ini sudah dibuat! Silakan login menggunakan password tersebut.' }), { status: 409, headers: corsHeaders });
+        }
+
+        await env.DB.prepare("UPDATE master_sekolah SET password = ? WHERE id = ? AND (password IS NULL OR TRIM(password) = '')").bind(newPass, school.id).run();
+        const updated = await env.DB.prepare('SELECT id, nama, level, password, allowed_menus, is_active FROM master_sekolah WHERE id = ?').bind(school.id).first();
+        if (!updated || (updated.password || '').trim() !== newPass) {
+          return new Response(JSON.stringify({ success: false, already_set: true, error: 'Password untuk sekolah ini sudah dibuat! Silakan login menggunakan password tersebut.' }), { status: 409, headers: corsHeaders });
+        }
+
+        const token = await signAuthToken({
+          nama_user: updated.nama,
+          role: 'Sekolah',
+          portal: 'sekolah',
+          school_id: updated.id,
+          exp: Date.now() + (7 * 24 * 3600 * 1000)
+        }, jwtSecret);
+        return new Response(JSON.stringify({
+          success: true,
+          token,
+          school: {
+            id: updated.id,
+            nama: updated.nama,
+            level: updated.level,
+            allowed_menus: updated.allowed_menus,
+            is_active: updated.is_active,
+            has_password: 1
+          }
+        }), { headers: corsHeaders });
+      } catch (err) {
+        return new Response(JSON.stringify({ success: false, error: err.message }), { status: 500, headers: corsHeaders });
+      }
+    }
+
+    // ROUTE: /api/master-sekolah/reset-passwords (Admin-only reset semua atau 1 sekolah)
+    if (url.pathname === '/api/master-sekolah/reset-passwords' && request.method === 'POST') {
+      if (!env.DB) {
+        return new Response(JSON.stringify({ success: false, error: 'Database D1 binding not configured' }), { status: 500, headers: corsHeaders });
+      }
+      if (!isAdmin) {
+        return new Response(JSON.stringify({ success: false, error: 'Akses ditolak: Hanya Administrator yang berwenang mereset password sekolah.' }), { status: 403, headers: corsHeaders });
+      }
+      try {
+        await ensureMasterSekolahReadyAndInitialReset(env.DB);
+        const body = await request.json().catch(() => ({}));
+        const targetNama = String(body?.nama || '').trim().toUpperCase();
+        if (targetNama) {
+          await env.DB.prepare("UPDATE master_sekolah SET password = '' WHERE UPPER(nama) = ?").bind(targetNama).run();
+          return new Response(JSON.stringify({ success: true, message: `Password untuk ${targetNama} berhasil direset.` }), { headers: corsHeaders });
+        }
+        await env.DB.prepare("UPDATE master_sekolah SET password = ''").run();
+        return new Response(JSON.stringify({ success: true, message: 'Semua password akun sekolah berhasil direset.' }), { headers: corsHeaders });
+      } catch (err) {
+        return new Response(JSON.stringify({ success: false, error: err.message }), { status: 500, headers: corsHeaders });
+      }
+    }
+
     // ROUTE: /api/master-sekolah/verify
     if (url.pathname === '/api/master-sekolah/verify' && request.method === 'POST') {
       if (!env.DB) {
         return new Response(JSON.stringify({ success: false, error: 'Database D1 binding not configured' }), { status: 500, headers: corsHeaders });
       }
       try {
+        await ensureMasterSekolahReadyAndInitialReset(env.DB);
         const body = await request.json();
         const targetNama = String(body.nama || '').trim().toUpperCase();
         const inputPass = String(body.password || '').trim();
@@ -1307,7 +1429,7 @@ export default {
         }
         const dbPass = (school.password || '').trim();
         if (!dbPass) {
-          return new Response(JSON.stringify({ success: false, error: 'Akun belum diatur kata sandinya oleh Admin' }), { status: 400, headers: corsHeaders });
+          return new Response(JSON.stringify({ success: false, needs_setup: true, error: 'Akun belum memiliki kata sandi. Silakan buat kata sandi baru terlebih dahulu.' }), { status: 400, headers: corsHeaders });
         }
         if (inputPass === dbPass) {
           const token = await signAuthToken({
@@ -1341,23 +1463,7 @@ export default {
         return new Response(JSON.stringify({ success: false, error: 'Database D1 binding not configured' }), { status: 500, headers: corsHeaders });
       }
 
-      try {
-        await env.DB.prepare(`
-          CREATE TABLE IF NOT EXISTS master_sekolah (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            nama TEXT NOT NULL UNIQUE,
-            level TEXT NOT NULL,
-            password TEXT DEFAULT '',
-            allowed_menus TEXT DEFAULT '',
-            is_active INTEGER DEFAULT 0,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-          )
-        `).run();
-      } catch (_) { }
-
-      try { await env.DB.prepare("ALTER TABLE master_sekolah ADD COLUMN password TEXT DEFAULT ''").run(); } catch (_) { }
-      try { await env.DB.prepare("ALTER TABLE master_sekolah ADD COLUMN allowed_menus TEXT DEFAULT ''").run(); } catch (_) { }
-      try { await env.DB.prepare("ALTER TABLE master_sekolah ADD COLUMN is_active INTEGER DEFAULT 0").run(); } catch (_) { }
+      await ensureMasterSekolahReadyAndInitialReset(env.DB);
 
       // GET: Ambil daftar seluruh sekolah master
       if (request.method === 'GET') {
@@ -1464,10 +1570,12 @@ export default {
           }
 
           // If updating permissions / password specifically:
-          if (body.password !== undefined || body.allowed_menus !== undefined || body.is_active !== undefined) {
+          if (body.password !== undefined || body.resetPassword === true || body.allowed_menus !== undefined || body.is_active !== undefined) {
             const updates = [];
             const params = [];
-            if (body.password !== undefined && String(body.password).trim() !== '') {
+            if (body.resetPassword === true) {
+              updates.push("password = ''");
+            } else if (body.password !== undefined && String(body.password).trim() !== '') {
               updates.push('password = ?');
               params.push(String(body.password).trim());
             }

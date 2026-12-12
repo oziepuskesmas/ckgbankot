@@ -583,7 +583,9 @@ function openEditSekolahAksesModal(encodedNama) {
   document.getElementById('editAksesSekolahLabel').textContent = school.nama;
   document.getElementById('editAksesSekolahLevelBadge').textContent = `Tingkat: ${school.level}`;
   document.getElementById('editAksesSekolahPassword').value = '';
-  document.getElementById('editAksesSekolahPassword').placeholder = school.has_password ? '(Biarkan kosong jika tidak diubah)' : 'Masukkan kata sandi baru...';
+  document.getElementById('editAksesSekolahPassword').placeholder = school.has_password ? '(Biarkan kosong jika tidak diubah)' : '(Kosong — sekolah buat password saat login)';
+  const resetSingleBtn = document.getElementById('btnResetSingleSekolahPass');
+  if (resetSingleBtn) resetSingleBtn.style.display = school.has_password ? 'inline-flex' : 'none';
   document.getElementById('editAksesSekolahStatus').value = (school.is_active !== undefined) ? String(school.is_active) : (school.has_password ? '1' : '0');
 
   let allowedArr = [];
@@ -617,21 +619,26 @@ async function handleSaveSekolahAkses(e) {
 
   const school = MASTER_SARANA_SEKOLAH.find(s => s.nama.toUpperCase() === nama.toUpperCase());
   if (school) {
-    school.password = password;
+    if (password) {
+      school.has_password = true;
+    }
+    school.password = '';
     school.allowed_menus = JSON.stringify(allowed);
     school.is_active = is_active;
   }
 
   try {
+    const payload = {
+      nama: nama,
+      allowed_menus: JSON.stringify(allowed),
+      is_active: is_active
+    };
+    if (password) payload.password = password;
+
     const res = await fetch('/api/master-sekolah', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        nama: nama,
-        password: password,
-        allowed_menus: JSON.stringify(allowed),
-        is_active: is_active
-      })
+      body: JSON.stringify(payload)
     });
     if (res.ok) {
       showToast(`Akses untuk ${nama} berhasil disimpan!`, 'success');
@@ -645,9 +652,95 @@ async function handleSaveSekolahAkses(e) {
     localStorage.setItem('ckg_master_sekolah', JSON.stringify(MASTER_SARANA_SEKOLAH));
   } catch (_) { }
 
+  if (typeof populateLoginSekolahDropdown === 'function') populateLoginSekolahDropdown();
   closeEditSekolahAksesModal();
   renderAdminSekolahTable();
 }
+
+async function resetSingleSekolahPassword() {
+  const nama = (document.getElementById('editAksesSekolahNama')?.value || '').trim();
+  if (!nama) return;
+
+  const confirm = await Swal.fire({
+    icon: 'warning',
+    title: 'Reset Password Sekolah?',
+    html: `Password untuk <strong>${escapeHtml(nama)}</strong> akan dikosongkan. Saat sekolah login kembali, mereka akan diminta membuat password baru.`,
+    showCancelButton: true,
+    confirmButtonText: 'Ya, Reset Password',
+    cancelButtonText: 'Batal',
+    confirmButtonColor: '#d97706'
+  });
+  if (!confirm.isConfirmed) return;
+
+  try {
+    const res = await fetch('/api/master-sekolah/reset-passwords', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nama })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      showToast(data.error || 'Gagal mereset password sekolah.', 'danger');
+      return;
+    }
+
+    const school = MASTER_SARANA_SEKOLAH.find(s => s.nama.toUpperCase() === nama.toUpperCase());
+    if (school) {
+      school.has_password = false;
+      school.password = '';
+    }
+    try { localStorage.setItem('ckg_master_sekolah', JSON.stringify(MASTER_SARANA_SEKOLAH)); } catch (_) { }
+    if (typeof populateLoginSekolahDropdown === 'function') populateLoginSekolahDropdown();
+    const resetBtn = document.getElementById('btnResetSingleSekolahPass');
+    if (resetBtn) resetBtn.style.display = 'none';
+    const passInput = document.getElementById('editAksesSekolahPassword');
+    if (passInput) passInput.placeholder = '(Kosong — sekolah buat password saat login)';
+    renderAdminSekolahTable();
+    showToast(`Password untuk ${nama} berhasil direset!`, 'success');
+  } catch (err) {
+    showToast('Gagal mereset password: ' + err.message, 'danger');
+  }
+}
+
+async function resetAllSekolahPasswords() {
+  const confirm = await Swal.fire({
+    icon: 'warning',
+    title: 'Reset Semua Password Sekolah?',
+    html: 'Seluruh kata sandi akun sekolah akan dikosongkan. Setiap sekolah yang login harus membuat kata sandi baru (sekali buat saat login pertama).',
+    showCancelButton: true,
+    confirmButtonText: 'Ya, Reset Semua',
+    cancelButtonText: 'Batal',
+    confirmButtonColor: '#d97706'
+  });
+  if (!confirm.isConfirmed) return;
+
+  try {
+    const res = await fetch('/api/master-sekolah/reset-passwords', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ all: true })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      showToast(data.error || 'Gagal mereset semua password sekolah.', 'danger');
+      return;
+    }
+
+    MASTER_SARANA_SEKOLAH.forEach(s => {
+      s.has_password = false;
+      s.password = '';
+    });
+    try { localStorage.setItem('ckg_master_sekolah', JSON.stringify(MASTER_SARANA_SEKOLAH)); } catch (_) { }
+    if (typeof populateLoginSekolahDropdown === 'function') populateLoginSekolahDropdown();
+    renderAdminSekolahTable();
+    showToast('Semua password akun sekolah berhasil direset!', 'success');
+  } catch (err) {
+    showToast('Gagal mereset semua password: ' + err.message, 'danger');
+  }
+}
+
+window.resetSingleSekolahPassword = resetSingleSekolahPassword;
+window.resetAllSekolahPasswords = resetAllSekolahPasswords;
 
 async function fetchMasterPosyanduFromCloud() {
   try {

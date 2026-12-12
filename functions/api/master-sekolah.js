@@ -85,10 +85,15 @@ export async function onRequestPut(context) {
       return new Response(JSON.stringify({ success: false, error: 'Nama sekolah required' }), { status: 400, headers: corsHeaders });
     }
 
-    if (body.password !== undefined || body.allowed_menus !== undefined || body.is_active !== undefined) {
+    if (body.password !== undefined || body.resetPassword === true || body.allowed_menus !== undefined || body.is_active !== undefined) {
       const updates = [];
       const params = [];
-      if (body.password !== undefined) { updates.push('password = ?'); params.push(String(body.password).trim()); }
+      if (body.resetPassword === true) {
+        updates.push("password = ''");
+      } else if (body.password !== undefined && String(body.password).trim() !== '') {
+        updates.push('password = ?');
+        params.push(String(body.password).trim());
+      }
       if (body.allowed_menus !== undefined) {
         updates.push('allowed_menus = ?');
         params.push(typeof body.allowed_menus === 'string' ? body.allowed_menus : JSON.stringify(body.allowed_menus));
