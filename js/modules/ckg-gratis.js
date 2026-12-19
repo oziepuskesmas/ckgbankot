@@ -107,7 +107,17 @@ async function fetchCkgGratisFromCloud(showFeedback = false) {
           status_pendaftaran: r.status_pendaftaran || r.enco_status_pendaftaran || '',
           status_pelayanan: r.status_pelayanan || r.enco_status_pelayanan || '',
           in_bot_queue: r.in_bot_queue || 0,
-          bot_queue_date: r.bot_queue_date || ''
+          bot_queue_date: r.bot_queue_date || '',
+          pemeriksaan_detail: (r.pemeriksaan_detail && typeof r.pemeriksaan_detail === 'object') ? r.pemeriksaan_detail : null,
+          pemeriksaan_kategori: r.pemeriksaan_kategori || '',
+          pemeriksaan_kategori_label: r.pemeriksaan_kategori_label || '',
+          pemeriksaan_gender: r.pemeriksaan_gender || '',
+          pemeriksaan_filled_count: r.pemeriksaan_filled_count || 0,
+          pemeriksaan_total_count: r.pemeriksaan_total_count || 0,
+          pemeriksaan_filled_forms: r.pemeriksaan_filled_forms || 0,
+          pemeriksaan_total_forms: r.pemeriksaan_total_forms || 0,
+          pemeriksaan_updated_at: r.pemeriksaan_updated_at || '',
+          pemeriksaan_updated_by: r.pemeriksaan_updated_by || ''
         }));
 
         safeLocalStorageSet('ckg_gratis_records', JSON.stringify(ckgGratisRecords));
@@ -2808,28 +2818,31 @@ function buildCkgGratisRowsHtml(list, startIndex = 0) {
 
         <!-- KOLOM 4: HASIL PEMERIKSAAN MEDIS -->
         <td style="vertical-align: middle;">
-          ${(r.bb > 0 || r.tb > 0 || r.lp > 0 || r.td_sistolik > 0 || r.gula_darah > 0 || r.kolesterol > 0 || r.hb > 0) ? `
+          ${(r.bb > 0 || r.tb > 0 || r.lp > 0 || r.td_sistolik > 0 || r.gula_darah > 0 || r.kolesterol > 0 || r.hb > 0 || (r.pemeriksaan_filled_count && r.pemeriksaan_filled_count > 0)) ? `
+          ${r.pemeriksaan_filled_count > 0 ? `
+          <div style="margin-bottom: 5px; display: flex; gap: 5px; flex-wrap: wrap; align-items: center;">
+            <span class="badge" style="background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 5px;">
+              <i class="bi bi-ui-checks-grid"></i> Form CKG: ${r.pemeriksaan_filled_count}/${r.pemeriksaan_total_count || '?'}
+            </span>
+            ${r.pemeriksaan_kategori_label ? `<span class="badge badge-slate" style="font-size: 9.5px; font-weight: 700; padding: 2px 6px;">${escapeHtml(r.pemeriksaan_kategori_label)}</span>` : ''}
+          </div>
+          ` : ''}
           <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 5px;">
             <span class="badge" style="background: #f8fafc; color: #334155; font-size: 11px; font-weight: 700; border: 1px solid #e2e8f0; padding: 3px 8px;">
               <i class="bi bi-speedometer2" style="color: #64748b;"></i> ${r.bb ? r.bb + ' kg' : '-'} / ${r.tb ? r.tb + ' cm' : '-'} / LP ${r.lp ? r.lp + ' cm' : '-'}
             </span>
+            ${(r.td_sistolik > 0 || r.td_diastolik > 0) ? `
             <span class="badge ${isHipertensi ? 'cell-hipertensi' : 'badge-slate'}" style="font-size: 11px; font-weight: 700; padding: 3px 8px;">
               <i class="bi bi-heart-pulse-fill" style="color: ${isHipertensi ? '#dc2626' : '#64748b'};"></i> TD: ${r.td_sistolik || '-'}/${r.td_diastolik || '-'}
-            </span>
+            </span>` : ''}
           </div>
           <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-            <span class="badge ${isGulaTinggi ? 'cell-gula-tinggi' : 'badge-emerald'}" style="font-size: 10.5px; font-weight: 700; padding: 2px 7px;">
-              GDS: ${r.gula_darah || '-'}
-            </span>
-            <span class="badge badge-slate" style="font-size: 10.5px; font-weight: 700; padding: 2px 7px;">
-              Koles: ${r.kolesterol || '-'}
-            </span>
-            <span class="badge ${isAnemia ? 'cell-anemia' : 'badge-slate'}" style="font-size: 10.5px; font-weight: 700; padding: 2px 7px;">
-              HB: ${r.hb || '-'}
-            </span>
+            ${r.gula_darah > 0 ? `<span class="badge ${isGulaTinggi ? 'cell-gula-tinggi' : 'badge-emerald'}" style="font-size: 10.5px; font-weight: 700; padding: 2px 7px;">GDS: ${r.gula_darah}</span>` : ''}
+            ${r.kolesterol > 0 ? `<span class="badge badge-slate" style="font-size: 10.5px; font-weight: 700; padding: 2px 7px;">Koles: ${r.kolesterol}</span>` : ''}
+            ${r.hb > 0 ? `<span class="badge ${isAnemia ? 'cell-anemia' : 'badge-slate'}" style="font-size: 10.5px; font-weight: 700; padding: 2px 7px;">HB: ${r.hb}</span>` : ''}
             ${String(r.katarak || '').toLowerCase().includes('ya')
           ? `<span class="badge badge-rose" style="font-size: 10px; font-weight: 800; padding: 2px 7px;"><i class="bi bi-eye"></i> Katarak</span>`
-          : `<span class="badge badge-slate" style="font-size: 10px; padding: 2px 6px;"><i class="bi bi-eye"></i> Mata Normal</span>`
+          : (r.mata ? `<span class="badge badge-slate" style="font-size: 10px; padding: 2px 6px;"><i class="bi bi-eye"></i> ${escapeHtml(r.mata)}</span>` : '')
         }
           </div>
           ` : `
@@ -3002,10 +3015,15 @@ function editCkgGratisRecord(id) {
 }
 
 /* ==========================================================================
-   🩺 MODAL & ENGINE PEMERIKSAAN MEDIS PASIEN CKG GRATIS (FORMAT BOT ENCO)
+   🩺 MODAL & ENGINE PEMERIKSAAN MEDIS PASIEN CKG GRATIS (DINAMIS USIA & JK)
    ========================================================================== */
 
 let currentPemeriksaanId = null;
+let currentCkgFormProfile = null;
+let currentCkgFormAnswers = {};
+let currentCkgFormFilter = 'all';
+let currentCkgFormSearch = '';
+let currentCkgOpenFormIds = new Set();
 
 function openPemeriksaanCkgGratisModal(recordId) {
   const r = ckgGratisRecords.find(item => String(item.id) === String(recordId));
@@ -3014,7 +3032,22 @@ function openPemeriksaanCkgGratisModal(recordId) {
     return;
   }
 
+  if (typeof resolveCkgFormProfile !== 'function') {
+    showToast('Schema form pemeriksaan CKG belum termuat. Silakan refresh halaman.', 'error');
+    return;
+  }
+
   currentPemeriksaanId = recordId;
+  currentCkgFormFilter = 'all';
+  currentCkgFormSearch = '';
+
+  currentCkgFormProfile = resolveCkgFormProfile(r);
+  currentCkgFormAnswers = hydrateCkgAnswersFromRecord(r, currentCkgFormProfile);
+
+  // Buka semua form jika <= 9 (Bayi), selain itu buka 3 form pertama supaya scroll ringan & rapi
+  currentCkgOpenFormIds = new Set();
+  const autoOpenCount = currentCkgFormProfile.totalForms <= 9 ? currentCkgFormProfile.totalForms : 3;
+  currentCkgFormProfile.forms.slice(0, autoOpenCount).forEach(f => currentCkgOpenFormIds.add(f.id));
 
   // Header banner info
   const nameEl = document.getElementById('periksaModalNama');
@@ -3022,142 +3055,402 @@ function openPemeriksaanCkgGratisModal(recordId) {
   const jkUsiaEl = document.getElementById('periksaModalJkUsia');
   const katEl = document.getElementById('periksaModalKategori');
   const alamatEl = document.getElementById('periksaModalAlamat');
+  const overrideEl = document.getElementById('periksaModalKategoriOverride');
+  const searchEl = document.getElementById('periksaSearchInput');
 
-  if (nameEl) nameEl.textContent = r.nama || '-';
+  if (nameEl) nameEl.textContent = String(r.nama || '-').toUpperCase();
   if (nikEl) nikEl.textContent = r.nik ? r.nik : (r.belum_punya_nik ? 'Belum Ada NIK' : '-');
-  if (jkUsiaEl) jkUsiaEl.textContent = `${r.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki'} • ${r.usia || 0} Tahun`;
-  if (katEl) katEl.textContent = getKategoriLabel(r.kategori_sasaran || determineKategoriSasaran(r.tanggal_lahir)?.category || 'dewasa');
+  if (jkUsiaEl) jkUsiaEl.textContent = `${currentCkgFormProfile.genderLabel} • ${currentCkgFormProfile.age.text}`;
+  if (katEl) {
+    katEl.textContent = currentCkgFormProfile.label;
+    katEl.style.background = currentCkgFormProfile.badgeBg;
+    katEl.style.color = currentCkgFormProfile.badgeColor;
+    katEl.style.border = `1px solid ${currentCkgFormProfile.badgeBorder}`;
+  }
   if (alamatEl) alamatEl.textContent = `${r.alamat || '-'}, ${r.kelurahan || '-'}, Kec. ${r.kecamatan || '-'}`;
+  if (overrideEl) overrideEl.value = currentCkgFormProfile.key;
+  if (searchEl) searchEl.value = '';
 
-  // Populate Examination Fields
-  const setInput = (id, val) => {
-    const el = document.getElementById(id);
-    if (el) el.value = (val !== undefined && val !== null && val !== 0 && val !== '0') ? val : '';
-  };
+  // Reset tab active UI
+  document.querySelectorAll('.ckg-dyn-tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-filter') === 'all');
+  });
 
-  setInput('pemeriksaan_bb', r.bb);
-  setInput('pemeriksaan_tb', r.tb);
-  setInput('pemeriksaan_lp', r.lp);
-  setInput('pemeriksaan_td_sistolik', r.td_sistolik);
-  setInput('pemeriksaan_td_diastolik', r.td_diastolik);
-  setInput('pemeriksaan_gds', r.gula_darah);
-  setInput('pemeriksaan_kolesterol', r.kolesterol);
-  setInput('pemeriksaan_hb', r.hb);
+  renderCkgDatalists();
+  renderDynamicCkgForms();
+  updateCkgProgressUI();
 
-  const mataEl = document.getElementById('pemeriksaan_mata');
-  if (mataEl) mataEl.value = r.mata || 'Normal';
-
-  const telingaEl = document.getElementById('pemeriksaan_telinga');
-  if (telingaEl) telingaEl.value = r.telinga || 'Normal';
-
-  const gigiEl = document.getElementById('pemeriksaan_gigi');
-  if (gigiEl) gigiEl.value = r.gigi || 'Baik';
-
-  const isKatarak = String(r.katarak || '').toLowerCase().includes('ya');
-  const radKatarakYa = document.getElementById('pemeriksaan_katarak_ya');
-  const radKatarakTidak = document.getElementById('pemeriksaan_katarak_tidak');
-  if (radKatarakYa && radKatarakTidak) {
-    if (isKatarak) radKatarakYa.checked = true;
-    else radKatarakTidak.checked = true;
-  }
-
-  const isMerokok = String(r.merokok || '').toLowerCase().includes('ya');
-  const radRokokYa = document.getElementById('pemeriksaan_rokok_ya');
-  const radRokokTidak = document.getElementById('pemeriksaan_rokok_tidak');
-  if (radRokokYa && radRokokTidak) {
-    if (isMerokok) radRokokYa.checked = true;
-    else radRokokTidak.checked = true;
-  }
-
-  calculatePemeriksaanIMT();
+  const scrollBody = document.getElementById('periksaModalScrollBody');
+  if (scrollBody) scrollBody.scrollTop = 0;
 
   const overlay = document.getElementById('pemeriksaanCkgGratisModalOverlay');
   if (overlay) overlay.classList.add('open');
 }
 
-function calculatePemeriksaanIMT() {
-  const bb = parseFloat(document.getElementById('pemeriksaan_bb')?.value) || 0;
-  const tb = parseFloat(document.getElementById('pemeriksaan_tb')?.value) || 0;
-  const imtEl = document.getElementById('pemeriksaan_imt');
-  const badgeEl = document.getElementById('pemeriksaan_imt_badge');
+function onChangeCkgProfileOverride(newProfileKey) {
+  if (!currentPemeriksaanId || !newProfileKey) return;
+  const r = ckgGratisRecords.find(item => String(item.id) === String(currentPemeriksaanId));
+  if (!r || typeof getCkgProfileByKey !== 'function') return;
 
-  if (bb > 0 && tb > 0) {
-    const tbM = tb / 100;
-    const imt = (bb / (tbM * tbM)).toFixed(1);
-    if (imtEl) imtEl.value = imt;
-    if (badgeEl) {
-      if (imt < 18.5) {
-        badgeEl.textContent = 'Kurus / Kurang BB';
-        badgeEl.className = 'badge badge-amber';
-      } else if (imt <= 25.0) {
-        badgeEl.textContent = 'Normal';
-        badgeEl.className = 'badge badge-emerald';
-      } else if (imt <= 27.0) {
-        badgeEl.textContent = 'Kelebihan BB';
-        badgeEl.className = 'badge badge-amber';
-      } else {
-        badgeEl.textContent = 'Obesitas';
-        badgeEl.className = 'badge badge-rose';
-      }
-    }
-  } else {
-    if (imtEl) imtEl.value = '';
-    if (badgeEl) {
-      badgeEl.textContent = '-';
-      badgeEl.className = 'badge badge-slate';
-    }
+  currentCkgFormProfile = getCkgProfileByKey(newProfileKey, r);
+  // Gabungkan jawaban yang sudah diisi agar tidak hilang saat mengganti paket form
+  const hydrated = hydrateCkgAnswersFromRecord(r, currentCkgFormProfile);
+  currentCkgFormAnswers = { ...hydrated, ...currentCkgFormAnswers };
+
+  currentCkgOpenFormIds = new Set();
+  const autoOpenCount = currentCkgFormProfile.totalForms <= 9 ? currentCkgFormProfile.totalForms : 3;
+  currentCkgFormProfile.forms.slice(0, autoOpenCount).forEach(f => currentCkgOpenFormIds.add(f.id));
+
+  const katEl = document.getElementById('periksaModalKategori');
+  if (katEl) {
+    katEl.textContent = currentCkgFormProfile.label;
+    katEl.style.background = currentCkgFormProfile.badgeBg;
+    katEl.style.color = currentCkgFormProfile.badgeColor;
+    katEl.style.border = `1px solid ${currentCkgFormProfile.badgeBorder}`;
   }
+
+  renderDynamicCkgForms();
+  updateCkgProgressUI();
+}
+
+function renderCkgDatalists() {
+  const container = document.getElementById('periksaCkgDatalistContainer');
+  if (!container || !window.CKG_DROPDOWN_SUGGESTIONS) return;
+  const html = Object.keys(window.CKG_DROPDOWN_SUGGESTIONS).map(code => {
+    const opts = window.CKG_DROPDOWN_SUGGESTIONS[code]
+      .map(opt => `<option value="${escapeAttr(opt)}"></option>`)
+      .join('');
+    return `<datalist id="ckg_dl_${code}">${opts}</datalist>`;
+  }).join('');
+  container.innerHTML = html;
+}
+
+function setCkgFormFilter(filterKey) {
+  currentCkgFormFilter = filterKey || 'all';
+  document.querySelectorAll('.ckg-dyn-tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-filter') === currentCkgFormFilter);
+  });
+  renderDynamicCkgForms();
+}
+
+function setCkgFormSearch(query) {
+  currentCkgFormSearch = String(query || '').trim().toLowerCase();
+  renderDynamicCkgForms();
+}
+
+function toggleCkgFormAccordion(formId) {
+  if (currentCkgOpenFormIds.has(formId)) currentCkgOpenFormIds.delete(formId);
+  else currentCkgOpenFormIds.add(formId);
+  const card = document.querySelector(`.ckg-dyn-form-card[data-form-id="${formId}"]`);
+  if (card) card.classList.toggle('is-open', currentCkgOpenFormIds.has(formId));
+}
+
+function expandAllCkgForms(expand) {
+  if (!currentCkgFormProfile) return;
+  currentCkgOpenFormIds = new Set();
+  if (expand) {
+    currentCkgFormProfile.forms.forEach(f => currentCkgOpenFormIds.add(f.id));
+  }
+  document.querySelectorAll('.ckg-dyn-form-card').forEach(card => {
+    card.classList.toggle('is-open', !!expand);
+  });
+}
+
+function buildLiveFormBannerHtml(formId) {
+  if (formId === 'gizi_dewasa_l' || formId === 'gizi_dewasa_p' || formId === 'gizi_anak_sekolah' || formId === 'pertumbuhan_balita') {
+    const bb = currentCkgFormAnswers['PPM00000248'] || currentCkgFormAnswers['PPM00000319'] || currentCkgFormAnswers['PPM00000724'];
+    const tb = currentCkgFormAnswers['PPM00000086'] || currentCkgFormAnswers['PPM00000333'];
+    const info = (typeof getImtStatusInfo === 'function') ? getImtStatusInfo(bb, tb) : null;
+    if (info) {
+      return `<div class="ckg-dyn-live-banner" data-live-banner="${formId}">
+        <span><i class="bi bi-calculator-fill"></i> IMT Otomatis: <strong>${info.imt}</strong> kg/m²</span>
+        <span class="badge ${info.badge}" style="font-size: 11px; font-weight: 800; padding: 3px 9px;">${info.label}</span>
+      </div>`;
+    }
+    return `<div class="ckg-dyn-live-banner" data-live-banner="${formId}" style="display: none;"></div>`;
+  }
+
+  if (formId === 'bayi_pjb') {
+    const tangan = parseFloat(currentCkgFormAnswers['PPM00000038']);
+    const kaki = parseFloat(currentCkgFormAnswers['PPM00000047']);
+    if (!isNaN(tangan) && !isNaN(kaki)) {
+      const diff = Math.abs(tangan - kaki);
+      const isRisk = (tangan < 90 || kaki < 90 || diff > 3 || tangan < 95 || kaki < 95);
+      return `<div class="ckg-dyn-live-banner" data-live-banner="bayi_pjb" style="${isRisk ? 'background:#fef2f2;border-color:#fecaca;color:#b91c1c;' : 'background:#ecfdf5;border-color:#a7f3d0;color:#065f46;'}">
+        <span><i class="bi bi-heart-pulse-fill"></i> Selisih SpO₂ Tangan–Kaki: <strong>${diff.toFixed(1)}%</strong></span>
+        <span class="badge ${isRisk ? 'badge-rose' : 'badge-emerald'}" style="font-size: 11px; font-weight: 800; padding: 3px 9px;">${isRisk ? 'Perlu Evaluasi Lanjut' : 'Dalam Batas Normal'}</span>
+      </div>`;
+    }
+    return `<div class="ckg-dyn-live-banner" data-live-banner="bayi_pjb" style="display: none;"></div>`;
+  }
+
+  if (formId === 'td_dewasa' || formId === 'td_anak') {
+    const sis = parseFloat(currentCkgFormAnswers['PPM00000012'] || currentCkgFormAnswers['PPM00000310']);
+    const dia = parseFloat(currentCkgFormAnswers['PPM00000019'] || currentCkgFormAnswers['PPM00000338']);
+    if (!isNaN(sis) && !isNaN(dia)) {
+      const isHt = sis >= 140 || dia >= 90;
+      const isPre = !isHt && (sis >= 120 || dia >= 80);
+      const cls = isHt ? 'badge-rose' : (isPre ? 'badge-amber' : 'badge-emerald');
+      const txt = isHt ? 'Hipertensi (≥ 140/90)' : (isPre ? 'Pre-Hipertensi / Tinggi Normal' : 'Normal');
+      return `<div class="ckg-dyn-live-banner" data-live-banner="${formId}">
+        <span><i class="bi bi-activity"></i> Tekanan Darah: <strong>${sis}/${dia} mmHg</strong></span>
+        <span class="badge ${cls}" style="font-size: 11px; font-weight: 800; padding: 3px 9px;">${txt}</span>
+      </div>`;
+    }
+    return `<div class="ckg-dyn-live-banner" data-live-banner="${formId}" style="display: none;"></div>`;
+  }
+
+  return '';
+}
+
+function updateLiveFormBanners() {
+  document.querySelectorAll('[data-live-banner]').forEach(el => {
+    const formId = el.getAttribute('data-live-banner');
+    const html = buildLiveFormBannerHtml(formId);
+    if (html) {
+      el.outerHTML = html;
+    }
+  });
+}
+
+function renderDynamicCkgForms() {
+  const container = document.getElementById('periksaCkgDynamicFormsContainer');
+  if (!container || !currentCkgFormProfile) return;
+
+  const forms = currentCkgFormProfile.forms || [];
+  const qLower = currentCkgFormSearch;
+  const filter = currentCkgFormFilter;
+
+  const tabAll = document.getElementById('ckgTabCountAll');
+  const tabM = document.getElementById('ckgTabCountMandiri');
+  const tabN = document.getElementById('ckgTabCountNakes');
+  const tabReq = document.getElementById('ckgTabCountReq');
+  if (tabAll) tabAll.textContent = currentCkgFormProfile.totalForms;
+  if (tabM) tabM.textContent = currentCkgFormProfile.totalMandiri;
+  if (tabN) tabN.textContent = currentCkgFormProfile.totalNakes;
+  if (tabReq) tabReq.textContent = currentCkgFormProfile.totalRequired;
+
+  const visibleForms = [];
+  forms.forEach((form, idx) => {
+    if (filter === 'Mandiri' && form.source !== 'Mandiri') return;
+    if (filter === 'Nakes' && form.source !== 'Nakes') return;
+
+    let questions = form.questions;
+    if (filter === 'required') {
+      questions = questions.filter(item => item.required);
+      if (questions.length === 0) return;
+    }
+
+    if (qLower) {
+      const formMatches = (form.title || '').toLowerCase().includes(qLower) || (form.menu || '').toLowerCase().includes(qLower);
+      if (!formMatches) {
+        questions = questions.filter(item =>
+          (item.label || '').toLowerCase().includes(qLower) ||
+          (item.code || '').toLowerCase().includes(qLower)
+        );
+      }
+      if (questions.length === 0) return;
+    }
+
+    visibleForms.push({ form, formNumber: idx + 1, questions });
+  });
+
+  if (visibleForms.length === 0) {
+    container.innerHTML = `
+      <div style="text-align: center; padding: 36px 16px; background: #ffffff; border: 1.5px dashed #cbd5e1; border-radius: 12px; color: #64748b;">
+        <i class="bi bi-search" style="font-size: 28px; display: block; margin-bottom: 8px; opacity: 0.6;"></i>
+        <div style="font-weight: 700; font-size: 13.5px;">Tidak ada form atau pertanyaan yang cocok dengan filter / pencarian.</div>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = visibleForms.map(({ form, formNumber, questions }) => {
+    const totalInForm = form.questions.length;
+    const filledInForm = form.questions.filter(item => currentCkgFormAnswers[item.code] !== undefined && String(currentCkgFormAnswers[item.code]).trim() !== '').length;
+    const isComplete = filledInForm === totalInForm && totalInForm > 0;
+    const isPartial = filledInForm > 0 && !isComplete;
+    const isOpen = qLower ? true : currentCkgOpenFormIds.has(form.id);
+    const srcClass = form.source === 'Mandiri' ? 'ckg-dyn-src-mandiri' : 'ckg-dyn-src-nakes';
+    const cardStateClass = isComplete ? 'is-complete' : (isPartial ? 'is-partial' : '');
+    const badgeStateClass = isComplete ? 'complete' : (isPartial ? 'partial' : '');
+
+    const questionsHtml = questions.map((item, qIdx) => {
+      const currentVal = currentCkgFormAnswers[item.code] !== undefined ? String(currentCkgFormAnswers[item.code]) : '';
+      const isAns = currentVal.trim() !== '';
+      const safeCode = escapeAttr(item.code);
+      const inputName = `ckg_q_${form.id}_${item.code}`;
+
+      let controlHtml = '';
+      if (item.type === 'radio' && Array.isArray(item.options)) {
+        const pills = item.options.map((opt, optIdx) => {
+          const isSel = currentVal === opt;
+          const rid = `ckg_r_${form.id}_${item.code}_${optIdx}`;
+          return `
+            <label class="ckg-dyn-radio-pill ${isSel ? 'selected' : ''}" for="${rid}">
+              <input type="radio" id="${rid}" name="${inputName}" value="${escapeAttr(opt)}" data-ppm-code="${safeCode}" ${isSel ? 'checked' : ''} onchange="onCkgAnswerChange('${safeCode}', this.value)">
+              <span>${escapeHtml(opt)}</span>
+            </label>
+          `;
+        }).join('');
+        controlHtml = `
+          <div class="ckg-dyn-radio-group">${pills}</div>
+          ${isAns ? `<button type="button" class="ckg-dyn-clear-btn" style="margin-top: 5px;" onclick="onCkgAnswerChange('${safeCode}', '')"><i class="bi bi-x-circle"></i> Kosongkan jawaban</button>` : ''}
+        `;
+      } else if (item.type === 'number') {
+        const stepAttr = item.step ? `step="${escapeAttr(item.step)}"` : 'step="any"';
+        controlHtml = `
+          <input type="number" ${stepAttr} inputmode="decimal" class="form-control ckg-dyn-input" data-ppm-code="${safeCode}" value="${escapeAttr(currentVal)}" placeholder="${escapeAttr(item.placeholder || 'Masukkan angka')}" oninput="onCkgAnswerChange('${safeCode}', this.value, true)">
+        `;
+      } else {
+        const hasList = window.CKG_DROPDOWN_SUGGESTIONS && window.CKG_DROPDOWN_SUGGESTIONS[item.code];
+        const listAttr = hasList ? `list="ckg_dl_${safeCode}"` : '';
+        controlHtml = `
+          <div style="display: flex; align-items: center; gap: 6px; max-width: 440px;">
+            <input type="text" ${listAttr} class="form-control ckg-dyn-input" style="flex: 1;" data-ppm-code="${safeCode}" value="${escapeAttr(currentVal)}" placeholder="${escapeAttr(item.placeholder || 'Pilih atau ketik jawaban')}" oninput="onCkgAnswerChange('${safeCode}', this.value, true)">
+            ${isAns ? `<button type="button" class="ckg-dyn-clear-btn" title="Hapus" onclick="onCkgAnswerChange('${safeCode}', '')"><i class="bi bi-x-lg"></i></button>` : ''}
+          </div>
+        `;
+      }
+
+      return `
+        <div class="ckg-dyn-q-row ${isAns ? 'is-answered' : ''}" data-q-ppm="${safeCode}">
+          <div class="ckg-dyn-q-head">
+            <div class="ckg-dyn-q-label">
+              <span style="color: #64748b; margin-right: 4px;">${qIdx + 1}.</span>${escapeHtml(item.label)}
+            </div>
+            <div class="ckg-dyn-q-badges">
+              <span class="ckg-dyn-ppm">${escapeHtml(item.code)}</span>
+              <span class="ckg-dyn-req ${item.required ? 'is-req' : 'is-opt'}">${item.required ? 'Wajib' : 'Opsional'}</span>
+            </div>
+          </div>
+          ${controlHtml}
+          ${item.hint ? `<div class="ckg-dyn-q-hint"><i class="bi bi-info-circle"></i> ${escapeHtml(item.hint)}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="ckg-dyn-form-card ${cardStateClass} ${isOpen ? 'is-open' : ''}" data-form-id="${escapeAttr(form.id)}">
+        <button type="button" class="ckg-dyn-form-header" onclick="toggleCkgFormAccordion('${escapeAttr(form.id)}')">
+          <div class="ckg-dyn-form-title-wrap">
+            <span class="ckg-dyn-form-num">${formNumber}</span>
+            <div style="min-width: 0;">
+              <div class="ckg-dyn-form-title">${escapeHtml(form.title)}</div>
+              ${form.menu ? `<div class="ckg-dyn-form-menu"><i class="bi bi-folder2-open"></i> Menu: ${escapeHtml(form.menu)}</div>` : ''}
+            </div>
+          </div>
+          <div class="ckg-dyn-form-meta">
+            <span class="ckg-dyn-src-badge ${srcClass}">${escapeHtml(form.source)}</span>
+            <span class="ckg-dyn-count-badge ${badgeStateClass}" data-form-count-badge="${escapeAttr(form.id)}">${isComplete ? '✓ ' : ''}${filledInForm}/${totalInForm}</span>
+            <i class="bi bi-chevron-down ckg-dyn-chevron"></i>
+          </div>
+        </button>
+        <div class="ckg-dyn-form-body">
+          ${buildLiveFormBannerHtml(form.id)}
+          ${questionsHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function onCkgAnswerChange(ppmCode, value, isTyping = false) {
+  const valStr = value !== undefined && value !== null ? String(value) : '';
+  if (valStr.trim() === '') delete currentCkgFormAnswers[ppmCode];
+  else currentCkgFormAnswers[ppmCode] = valStr;
+
+  // Sinkronkan semua field dengan kode PPM yang sama (misal muncul di Form Mandiri & Nakes)
+  document.querySelectorAll(`[data-ppm-code="${ppmCode}"]`).forEach(el => {
+    if (el.type === 'radio') {
+      const match = (el.value === valStr);
+      el.checked = match;
+      const pill = el.closest('.ckg-dyn-radio-pill');
+      if (pill) pill.classList.toggle('selected', match);
+    } else if (!isTyping || document.activeElement !== el) {
+      el.value = valStr;
+    }
+  });
+
+  // Update visual status baris pertanyaan
+  const answered = valStr.trim() !== '';
+  document.querySelectorAll(`[data-q-ppm="${ppmCode}"]`).forEach(row => {
+    row.classList.toggle('is-answered', answered);
+  });
+
+  // Untuk radio yang dikosongkan melalui tombol clear, re-render ringan hanya jika bukan sedang mengetik
+  if (!isTyping && !answered) {
+    renderDynamicCkgForms();
+  }
+
+  updateLiveFormBanners();
+  updateCkgProgressUI();
+}
+
+function updateCkgProgressUI() {
+  if (!currentCkgFormProfile || typeof getCkgFormStats !== 'function') return;
+  const stats = getCkgFormStats(currentCkgFormProfile, currentCkgFormAnswers);
+
+  const textEl = document.getElementById('periksaProgressText');
+  const fillEl = document.getElementById('periksaProgressFill');
+  const badgesEl = document.getElementById('periksaProgressBadges');
+  const footerEl = document.getElementById('periksaFooterSummary');
+
+  if (textEl) {
+    textEl.textContent = `${stats.filledQuestions} / ${stats.totalQuestions} pertanyaan terisi (${stats.pct}%)`;
+  }
+  if (fillEl) {
+    fillEl.style.width = `${stats.pct}%`;
+  }
+  if (badgesEl) {
+    badgesEl.innerHTML = `
+      <span class="badge" style="background:#f1f5f9;color:#334155;font-size:10.5px;font-weight:700;padding:2px 7px;">Form: ${stats.completedForms}/${stats.totalForms} selesai</span>
+      <span class="badge" style="background:#ffe4e6;color:#be123c;font-size:10.5px;font-weight:700;padding:2px 7px;">Wajib: ${stats.filledRequired}/${stats.requiredQuestions}</span>
+      <span class="badge" style="background:#fef3c7;color:#b45309;font-size:10.5px;font-weight:700;padding:2px 7px;">Mandiri: ${currentCkgFormProfile.totalMandiri}</span>
+      <span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:10.5px;font-weight:700;padding:2px 7px;">Nakes: ${currentCkgFormProfile.totalNakes}</span>
+    `;
+  }
+  if (footerEl) {
+    footerEl.innerHTML = `<i class="bi bi-shield-check" style="color: #059669;"></i> Terisi <strong>${stats.filledQuestions}/${stats.totalQuestions}</strong> • Tersinkron otomatis ke kolom Bot ENCO`;
+  }
+
+  // Update badge hitungan per kartu form
+  stats.perForm.forEach(pf => {
+    const isComplete = pf.filled === pf.total && pf.total > 0;
+    const isPartial = pf.filled > 0 && !isComplete;
+    const badge = document.querySelector(`[data-form-count-badge="${pf.id}"]`);
+    if (badge) {
+      badge.textContent = `${isComplete ? '✓ ' : ''}${pf.filled}/${pf.total}`;
+      badge.className = `ckg-dyn-count-badge ${isComplete ? 'complete' : (isPartial ? 'partial' : '')}`;
+    }
+    const card = document.querySelector(`.ckg-dyn-form-card[data-form-id="${pf.id}"]`);
+    if (card) {
+      card.classList.toggle('is-complete', isComplete);
+      card.classList.toggle('is-partial', isPartial);
+    }
+  });
 }
 
 async function savePemeriksaanCkgGratis() {
-  if (!currentPemeriksaanId) return;
+  if (!currentPemeriksaanId || !currentCkgFormProfile) return;
   const r = ckgGratisRecords.find(item => String(item.id) === String(currentPemeriksaanId));
   if (!r) return;
 
-  const bb = parseFloat(document.getElementById('pemeriksaan_bb')?.value) || 0;
-  const tb = parseFloat(document.getElementById('pemeriksaan_tb')?.value) || 0;
-  const lp = parseFloat(document.getElementById('pemeriksaan_lp')?.value) || 0;
-  const imt = parseFloat(document.getElementById('pemeriksaan_imt')?.value) || 0;
-  const tdSistolik = parseInt(document.getElementById('pemeriksaan_td_sistolik')?.value) || 0;
-  const tdDiastolik = parseInt(document.getElementById('pemeriksaan_td_diastolik')?.value) || 0;
-  const gds = parseInt(document.getElementById('pemeriksaan_gds')?.value) || 0;
-  const kolesterol = parseInt(document.getElementById('pemeriksaan_kolesterol')?.value) || 0;
-  const hb = parseFloat(document.getElementById('pemeriksaan_hb')?.value) || 0;
-
-  const mata = document.getElementById('pemeriksaan_mata')?.value || 'Normal';
-  const telinga = document.getElementById('pemeriksaan_telinga')?.value || 'Normal';
-  const gigi = document.getElementById('pemeriksaan_gigi')?.value || 'Baik';
-  const katarak = document.querySelector('input[name="pemeriksaan_katarak"]:checked')?.value || 'Tidak';
-  const merokok = document.querySelector('input[name="pemeriksaan_rokok"]:checked')?.value || 'Tidak';
-
-  // Update object
-  r.bb = bb;
-  r.tb = tb;
-  r.lp = lp;
-  r.imt = imt;
-  r.td_sistolik = tdSistolik;
-  r.td_diastolik = tdDiastolik;
-  r.gula_darah = gds;
-  r.kolesterol = kolesterol;
-  r.hb = hb;
-  r.mata = mata;
-  r.telinga = telinga;
-  r.gigi = gigi;
-  r.katarak = katarak;
-  r.merokok = merokok;
+  // Sinkronkan seluruh jawaban PPM + field legacy Bot ENCO
+  syncCkgAnswersToRecord(r, currentCkgFormAnswers, currentCkgFormProfile);
 
   // Loading
   if (typeof Swal !== 'undefined') {
     Swal.fire({
-      title: 'Menyimpan Pemeriksaan Medis...',
-      text: `Menyimpan data medis pasien ${r.nama} ke Cloud Database...`,
+      title: 'Menyimpan Pemeriksaan CKG...',
+      text: `Menyimpan ${r.pemeriksaan_filled_count}/${r.pemeriksaan_total_count} jawaban pasien ${r.nama} ke Cloud Database...`,
       allowOutsideClick: false,
       didOpen: () => Swal.showLoading()
     });
   }
 
   try {
-    const res = await fetch('/api/ckg-gratis', {
+    await fetch('/api/ckg-gratis', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify([r])
@@ -3171,8 +3464,8 @@ async function savePemeriksaanCkgGratis() {
       Swal.fire({
         icon: 'success',
         title: 'Pemeriksaan Berhasil Disimpan!',
-        text: `Hasil pemeriksaan medis pasien ${r.nama} telah berhasil diperbarui di Cloud Database.`,
-        timer: 1800,
+        html: `<div style="font-size:13px;">Data pemeriksaan <strong>${escapeHtml(r.nama)}</strong> (${escapeHtml(r.pemeriksaan_kategori_label)}) berhasil disimpan.<br><strong>${r.pemeriksaan_filled_count}/${r.pemeriksaan_total_count}</strong> pertanyaan terisi & tersinkron ke format Bot ENCO.</div>`,
+        timer: 2000,
         showConfirmButton: false
       });
     } else {
@@ -3191,6 +3484,9 @@ function closePemeriksaanCkgGratisModal() {
   const overlay = document.getElementById('pemeriksaanCkgGratisModalOverlay');
   if (overlay) overlay.classList.remove('open');
   currentPemeriksaanId = null;
+  currentCkgFormProfile = null;
+  currentCkgFormAnswers = {};
+  currentCkgOpenFormIds = new Set();
 }
 
 async function deleteCkgGratisRecord(id) {
@@ -4415,6 +4711,34 @@ function viewDetailModal(id, source = 'records') {
       <div><strong>Kolesterol:</strong> ${r.kolesterol} mg/dL</div>
       <div><strong>Hemoglobin (HB):</strong> ${r.hb} g/dL</div>
       <div><strong>Status Katarak:</strong> ${r.katarak}</div>
+      ${(r.pemeriksaan_detail && typeof r.pemeriksaan_detail === 'object' && Object.keys(r.pemeriksaan_detail).length > 0 && typeof resolveCkgFormProfile === 'function') ? (() => {
+        const prof = resolveCkgFormProfile(r, r.pemeriksaan_kategori || '');
+        const sectionsHtml = (prof.forms || []).map(f => {
+          const answeredItems = f.questions.filter(item => r.pemeriksaan_detail[item.code] !== undefined && String(r.pemeriksaan_detail[item.code]).trim() !== '');
+          if (answeredItems.length === 0) return '';
+          const rows = answeredItems.map(item => `
+            <div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed #e2e8f0;font-size:11.5px;">
+              <span style="color:#334155;"><span style="font-family:monospace;font-size:10px;background:#e2e8f0;padding:1px 4px;border-radius:4px;margin-right:4px;">${escapeHtml(item.code)}</span>${escapeHtml(item.label)}</span>
+              <strong style="color:#0f172a;text-align:right;flex-shrink:0;max-width:45%;">${escapeHtml(String(r.pemeriksaan_detail[item.code]))}</strong>
+            </div>
+          `).join('');
+          return `
+            <div style="margin-top:8px;">
+              <div style="font-size:11.5px;font-weight:800;color:#0369a1;margin-bottom:3px;">${escapeHtml(f.title)} <span style="font-weight:600;color:#64748b;">(${escapeHtml(f.source)})</span></div>
+              ${rows}
+            </div>
+          `;
+        }).filter(Boolean).join('');
+        return sectionsHtml ? `
+          <div style="grid-column: 1 / -1; margin-top: 8px; padding: 12px 14px; background: #f0f9ff; border: 1.5px solid #bae6fd; border-radius: 10px; max-height: 300px; overflow-y: auto;">
+            <div style="font-weight: 800; color: #0c4a6e; display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px;">
+              <span><i class="bi bi-ui-checks-grid"></i> Detail Jawaban Form CKG (${escapeHtml(prof.label)})</span>
+              <span class="badge" style="background:#0284c7;color:#fff;font-size:10px;padding:2px 7px;">${Object.keys(r.pemeriksaan_detail).length} terjawab</span>
+            </div>
+            ${sectionsHtml}
+          </div>
+        ` : '';
+      })() : ''}
       ${(r.nama_wali || r.nik_wali) ? `
       <div style="grid-column: 1 / -1; margin-top: 6px; padding: 12px 14px; background: #fff1f2; border: 1.5px solid #fecdd3; border-radius: 10px;">
         <div style="font-weight: 800; color: #be123c; display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">

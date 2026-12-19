@@ -10271,3 +10271,647 @@ body.dark-mode .sekolah-page-btn:disabled,
 
 
 
+
+/* ==========================================================================
+   DINAMIS FORM PEMERIKSAAN CKG (PER KATEGORI USIA & JENIS KELAMIN)
+   ========================================================================== */
+.ckg-dyn-modal-container {
+  max-width: 960px;
+  width: 95%;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.28);
+}
+
+.ckg-dyn-modal-header {
+  flex-shrink: 0;
+  padding: 15px 22px;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #ffffff;
+}
+
+.ckg-dyn-modal-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ckg-dyn-modal-subtitle {
+  font-size: 11.5px;
+  color: #64748b;
+  font-weight: 600;
+  margin-top: 2px;
+  padding-left: 28px;
+}
+
+.ckg-dyn-modal-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 16px 22px 22px;
+  background: #f1f5f9;
+}
+
+.ckg-dyn-patient-card {
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.ckg-dyn-patient-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ckg-dyn-patient-name {
+  font-weight: 800;
+  font-size: 16px;
+  color: #0f172a;
+}
+
+.ckg-dyn-patient-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ckg-dyn-profile-override-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ckg-dyn-override-select {
+  height: 30px;
+  padding: 2px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  width: auto;
+  min-width: 225px;
+  border-radius: 7px;
+  text-transform: none !important;
+}
+
+.ckg-dyn-progress-wrap {
+  margin-top: 11px;
+  padding-top: 10px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.ckg-dyn-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.ckg-dyn-progress-track {
+  height: 7px;
+  width: 100%;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.ckg-dyn-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0284c7, #10b981);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.ckg-dyn-toolbar {
+  position: sticky;
+  top: -16px;
+  z-index: 10;
+  background: #f1f5f9;
+  padding: 8px 0 10px;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.ckg-dyn-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ckg-dyn-tab-btn {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.15s ease;
+}
+
+.ckg-dyn-tab-btn:hover {
+  border-color: #0284c7;
+  color: #0284c7;
+}
+
+.ckg-dyn-tab-btn.active {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
+}
+
+.ckg-dyn-tab-count {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.ckg-dyn-tab-btn.active .ckg-dyn-tab-count {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+.ckg-dyn-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 220px;
+  justify-content: flex-end;
+}
+
+.ckg-dyn-search-wrap {
+  position: relative;
+  flex: 1 1 180px;
+  max-width: 260px;
+}
+
+.ckg-dyn-search-wrap i {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.ckg-dyn-search-input {
+  height: 32px;
+  padding: 4px 10px 4px 28px;
+  font-size: 12px;
+  border-radius: 8px;
+  text-transform: none !important;
+}
+
+.ckg-dyn-tool-btn {
+  height: 32px;
+  width: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+}
+
+.ckg-dyn-forms-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ckg-dyn-form-card {
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+  transition: border-color 0.15s ease;
+}
+
+.ckg-dyn-form-card.is-complete {
+  border-color: #a7f3d0;
+}
+
+.ckg-dyn-form-card.is-partial {
+  border-color: #bae6fd;
+}
+
+.ckg-dyn-form-header {
+  width: 100%;
+  border: none;
+  background: #f8fafc;
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.ckg-dyn-form-header:hover {
+  background: #f1f5f9;
+}
+
+.ckg-dyn-form-card.is-open .ckg-dyn-form-header {
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.ckg-dyn-form-title-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ckg-dyn-form-num {
+  flex-shrink: 0;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 7px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ckg-dyn-form-card.is-complete .ckg-dyn-form-num {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.ckg-dyn-form-card.is-partial .ckg-dyn-form-num {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.ckg-dyn-form-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.35;
+}
+
+.ckg-dyn-form-menu {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.ckg-dyn-form-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.ckg-dyn-src-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+  letter-spacing: 0.2px;
+  text-transform: uppercase;
+}
+
+.ckg-dyn-src-mandiri {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.ckg-dyn-src-nakes {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+
+.ckg-dyn-count-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
+.ckg-dyn-count-badge.complete {
+  background: #ecfdf5;
+  color: #059669;
+  border-color: #a7f3d0;
+}
+
+.ckg-dyn-count-badge.partial {
+  background: #eff6ff;
+  color: #2563eb;
+  border-color: #bfdbfe;
+}
+
+.ckg-dyn-chevron {
+  color: #64748b;
+  font-size: 13px;
+  transition: transform 0.2s ease;
+}
+
+.ckg-dyn-form-card.is-open .ckg-dyn-chevron {
+  transform: rotate(180deg);
+}
+
+.ckg-dyn-form-body {
+  display: none;
+  padding: 12px 14px 14px;
+  background: #ffffff;
+}
+
+.ckg-dyn-form-card.is-open .ckg-dyn-form-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ckg-dyn-q-row {
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.ckg-dyn-q-row.is-answered {
+  background: #ffffff;
+  border-color: #bae6fd;
+}
+
+.ckg-dyn-q-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ckg-dyn-q-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1e293b;
+  line-height: 1.45;
+  flex: 1;
+}
+
+.ckg-dyn-q-badges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.ckg-dyn-ppm {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.ckg-dyn-req {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+
+.ckg-dyn-req.is-req {
+  background: #ffe4e6;
+  color: #be123c;
+}
+
+.ckg-dyn-req.is-opt {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.ckg-dyn-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ckg-dyn-radio-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  user-select: none;
+}
+
+.ckg-dyn-radio-pill:hover {
+  border-color: #0284c7;
+  background: #f0f9ff;
+}
+
+.ckg-dyn-radio-pill input[type="radio"] {
+  accent-color: #0284c7;
+  margin: 0;
+  cursor: pointer;
+}
+
+.ckg-dyn-radio-pill.selected {
+  border-color: #0284c7;
+  background: #e0f2fe;
+  color: #0c4a6e;
+  font-weight: 700;
+}
+
+.ckg-dyn-input {
+  max-width: 420px;
+  font-size: 12.5px;
+  font-weight: 600;
+  height: 36px;
+  border-radius: 8px;
+  text-transform: none !important;
+}
+
+.ckg-dyn-clear-btn {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+.ckg-dyn-clear-btn:hover {
+  color: #dc2626;
+  background: #fee2e2;
+}
+
+.ckg-dyn-q-hint {
+  margin-top: 5px;
+  font-size: 11px;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+.ckg-dyn-live-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0369a1;
+}
+
+.ckg-dyn-modal-footer {
+  flex-shrink: 0;
+  padding: 12px 22px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: #ffffff;
+}
+
+.ckg-dyn-footer-summary {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Dark mode support */
+body.dark-mode .ckg-dyn-modal-header,
+body.dark-mode .ckg-dyn-modal-footer,
+body.dark-mode .ckg-dyn-patient-card,
+body.dark-mode .ckg-dyn-form-card,
+body.dark-mode .ckg-dyn-form-card.is-open .ckg-dyn-form-header,
+body.dark-mode .ckg-dyn-form-body,
+body.dark-mode .ckg-dyn-q-row.is-answered,
+body.dark-mode .ckg-dyn-radio-pill,
+body.dark-mode .ckg-dyn-tab-btn {
+  background: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+body.dark-mode .ckg-dyn-modal-body,
+body.dark-mode .ckg-dyn-toolbar,
+body.dark-mode .ckg-dyn-form-header,
+body.dark-mode .ckg-dyn-q-row {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+body.dark-mode .ckg-dyn-modal-title,
+body.dark-mode .ckg-dyn-patient-name,
+body.dark-mode .ckg-dyn-form-title,
+body.dark-mode .ckg-dyn-q-label {
+  color: #f8fafc;
+}
+
+body.dark-mode .ckg-dyn-radio-pill.selected {
+  background: rgba(2, 132, 199, 0.25);
+  border-color: #38bdf8;
+  color: #bae6fd;
+}
+
+body.dark-mode .ckg-dyn-tab-btn.active {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+
+body.dark-mode .ckg-dyn-live-banner {
+  background: rgba(2, 132, 199, 0.16);
+  border-color: rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+}
+
+@media (max-width: 640px) {
+  .ckg-dyn-modal-container {
+    width: 100%;
+    max-width: 100%;
+    max-height: 96vh;
+    border-radius: 14px 14px 0 0;
+  }
+  .ckg-dyn-modal-header,
+  .ckg-dyn-modal-body,
+  .ckg-dyn-modal-footer {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .ckg-dyn-override-select {
+    min-width: 180px;
+  }
+  .ckg-dyn-q-head {
+    flex-direction: column;
+    gap: 5px;
+  }
+  .ckg-dyn-input {
+    max-width: 100%;
+  }
+}

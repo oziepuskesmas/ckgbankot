@@ -29,7 +29,7 @@
 
   <!-- Application Stylesheet & SweetAlert2 CSS -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
-  <link rel="stylesheet" href="index.css?v=5.4">
+  <link rel="stylesheet" href="index.css?v=5.5">
 
   <!-- Chart.js, SweetAlert2, SheetJS & Tesseract OCR Libraries -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -4405,162 +4405,130 @@
     </div>
   </div>
 
-  <!-- MODAL PEMERIKSAAN MEDIS PASIEN (FORMAT BOT ENCO / CKG GRATIS) -->
+  <!-- MODAL PEMERIKSAAN MEDIS PASIEN CKG (DINAMIS PER KATEGORI USIA & JENIS KELAMIN) -->
   <div id="pemeriksaanCkgGratisModalOverlay" class="modal-overlay">
-    <div class="modal-container" style="max-width: 760px; width: 92%; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--radius-lg); box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);">
-      
+    <div class="modal-container ckg-dyn-modal-container">
+
       <!-- Modal Header -->
-      <div class="modal-header" style="flex-shrink: 0; padding: 16px 24px; border-bottom: 1px solid var(--border-color); display: flex; align-items: center; justify-content: space-between; background: #ffffff;">
-        <div class="modal-title" style="font-size: 16px; font-weight: 800; color: #1e293b; display: flex; align-items: center; gap: 8px;">
-          <i class="bi bi-heart-pulse-fill" style="color: #0284c7; font-size: 20px;"></i> Form Pemeriksaan Medis Pasien (Format Bot ENCO)
+      <div class="modal-header ckg-dyn-modal-header">
+        <div>
+          <div class="modal-title ckg-dyn-modal-title">
+            <i class="bi bi-heart-pulse-fill" style="color: #0284c7; font-size: 20px;"></i>
+            <span>Form Pemeriksaan CKG (Sesuai Usia & Jenis Kelamin)</span>
+          </div>
+          <div class="ckg-dyn-modal-subtitle">
+            Standar pertanyaan Portal Sehat Indonesiaku • Tersinkron otomatis ke format Bot ENCO
+          </div>
         </div>
         <button type="button" class="modal-close" onclick="closePemeriksaanCkgGratisModal()">&times;</button>
       </div>
 
       <!-- Modal Body -->
-      <div class="modal-body" style="flex: 1 1 auto; overflow-y: auto; padding: 20px 24px; background: #f8fafc;">
-        
+      <div class="modal-body ckg-dyn-modal-body" id="periksaModalScrollBody">
+
         <!-- Patient Identity Banner Card -->
-        <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 14px 18px; margin-bottom: 18px; box-shadow: 0 2px 6px rgba(0,0,0,0.03);">
-          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 8px;">
+        <div class="ckg-dyn-patient-card">
+          <div class="ckg-dyn-patient-top">
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <span id="periksaModalNama" style="font-weight: 800; font-size: 16px; color: #0f172a;">Nama Pasien</span>
+              <span id="periksaModalNama" class="ckg-dyn-patient-name">Nama Pasien</span>
               <span id="periksaModalNik" class="badge" style="background: #e0f2fe; color: #0369a1; font-family: monospace; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px;">3204...</span>
             </div>
             <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-              <span id="periksaModalJkUsia" class="badge badge-slate" style="font-size: 11px; font-weight: 700; padding: 3px 8px;">-</span>
-              <span id="periksaModalKategori" class="badge badge-cyan" style="font-size: 11px; font-weight: 800; padding: 3px 8px;">-</span>
+              <span id="periksaModalJkUsia" class="badge badge-slate" style="font-size: 11px; font-weight: 700; padding: 3px 9px;">-</span>
+              <span id="periksaModalKategori" class="badge" style="font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 6px;">-</span>
             </div>
           </div>
-          <div style="font-size: 12px; color: #64748b; display: flex; align-items: center; gap: 5px;">
-            <i class="bi bi-geo-alt-fill" style="color: #ef4444; font-size: 12px;"></i>
-            <span id="periksaModalAlamat">-</span>
+          <div class="ckg-dyn-patient-bottom">
+            <div style="font-size: 12px; color: #64748b; display: flex; align-items: center; gap: 5px;">
+              <i class="bi bi-geo-alt-fill" style="color: #ef4444; font-size: 12px;"></i>
+              <span id="periksaModalAlamat">-</span>
+            </div>
+            <div class="ckg-dyn-profile-override-wrap">
+              <label for="periksaModalKategoriOverride" style="font-size: 11px; font-weight: 700; color: #64748b; white-space: nowrap;">
+                <i class="bi bi-sliders"></i> Paket Form:
+              </label>
+              <select id="periksaModalKategoriOverride" class="form-control ckg-dyn-override-select" onchange="onChangeCkgProfileOverride(this.value)" title="Otomatis mengikuti usia & jenis kelamin pasien. Ubah hanya jika tanggal lahir perlu disesuaikan.">
+                <option value="bayi_0_5">Bayi (0-5 Bulan) • 9 Form</option>
+                <option value="bayi_6_11">Bayi (6-11 Bulan) • 9 Form</option>
+                <option value="balita_1_2">Balita (1-2 Tahun) • 16 Form</option>
+                <option value="balita_3_4">Balita (3-4 Tahun) • 16 Form</option>
+                <option value="prasekolah_5_6">Balita & Prasekolah (5-6 Thn) • 16 Form</option>
+                <option value="anak_remaja_7_17_l">Anak & Remaja (L) (7-17 Thn) • 26 Form</option>
+                <option value="anak_remaja_7_17_p">Anak & Remaja (P) (7-17 Thn) • 27 Form</option>
+                <option value="dewasa_l_18_59">Dewasa Laki-laki (18-59 Thn) • 21 Form</option>
+                <option value="dewasa_p_18_59">Dewasa Perempuan (18-59 Thn) • 28 Form</option>
+                <option value="lansia_l_60_plus">Lansia Laki-laki (≥ 60 Thn) • 39 Form</option>
+                <option value="lansia_p_60_plus">Lansia Perempuan (≥ 60 Thn) • 39 Form</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Summary Progress Bar -->
+          <div class="ckg-dyn-progress-wrap">
+            <div class="ckg-dyn-progress-meta">
+              <span id="periksaProgressText" style="font-weight: 700; font-size: 11.5px; color: #0f172a;">0 / 0 pertanyaan terisi</span>
+              <span id="periksaProgressBadges" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;"></span>
+            </div>
+            <div class="ckg-dyn-progress-track">
+              <div id="periksaProgressFill" class="ckg-dyn-progress-fill" style="width: 0%;"></div>
+            </div>
           </div>
         </div>
 
+        <!-- Sticky Filter & Search Toolbar -->
+        <div class="ckg-dyn-toolbar">
+          <div class="ckg-dyn-tabs" role="tablist">
+            <button type="button" class="ckg-dyn-tab-btn active" data-filter="all" onclick="setCkgFormFilter('all')">
+              <i class="bi bi-grid-fill"></i> Semua <span id="ckgTabCountAll" class="ckg-dyn-tab-count">0</span>
+            </button>
+            <button type="button" class="ckg-dyn-tab-btn" data-filter="Mandiri" onclick="setCkgFormFilter('Mandiri')">
+              <i class="bi bi-person-check-fill"></i> Mandiri <span id="ckgTabCountMandiri" class="ckg-dyn-tab-count">0</span>
+            </button>
+            <button type="button" class="ckg-dyn-tab-btn" data-filter="Nakes" onclick="setCkgFormFilter('Nakes')">
+              <i class="bi bi-clipboard2-pulse-fill"></i> Nakes <span id="ckgTabCountNakes" class="ckg-dyn-tab-count">0</span>
+            </button>
+            <button type="button" class="ckg-dyn-tab-btn" data-filter="required" onclick="setCkgFormFilter('required')">
+              <i class="bi bi-asterisk"></i> Wajib <span id="ckgTabCountReq" class="ckg-dyn-tab-count">0</span>
+            </button>
+          </div>
+          <div class="ckg-dyn-toolbar-right">
+            <div class="ckg-dyn-search-wrap">
+              <i class="bi bi-search"></i>
+              <input type="text" id="periksaSearchInput" class="form-control ckg-dyn-search-input" placeholder="Cari form / pertanyaan / PPM..." oninput="setCkgFormSearch(this.value)">
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm ckg-dyn-tool-btn" onclick="expandAllCkgForms(true)" title="Buka semua form">
+              <i class="bi bi-arrows-expand"></i>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm ckg-dyn-tool-btn" onclick="expandAllCkgForms(false)" title="Tutup semua form">
+              <i class="bi bi-arrows-collapse"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Dynamic Forms Container -->
         <form id="pemeriksaanCkgGratisForm" onsubmit="event.preventDefault(); savePemeriksaanCkgGratis();">
-          
-          <!-- SECTION 1: ANTROPOMETRI & IMT -->
-          <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
-            <div style="font-size: 13.5px; font-weight: 800; color: #0369a1; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
-              <i class="bi bi-speedometer2" style="font-size: 16px;"></i> 1. Pengukuran Antropometri & Indeks Massa Tubuh (IMT)
-            </div>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px;">
-              <div class="form-group">
-                <label class="form-label" for="pemeriksaan_bb">Berat Badan (BB) <span style="font-weight: normal; color: #64748b;">(kg)</span></label>
-                <input type="number" step="0.1" id="pemeriksaan_bb" class="form-control" inputmode="decimal" placeholder="Contoh: 55" oninput="calculatePemeriksaanIMT()">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="pemeriksaan_tb">Tinggi Badan (TB) <span style="font-weight: normal; color: #64748b;">(cm)</span></label>
-                <input type="number" step="0.1" id="pemeriksaan_tb" class="form-control" inputmode="decimal" placeholder="Contoh: 157" oninput="calculatePemeriksaanIMT()">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="pemeriksaan_lp">Lingkar Perut (LP) <span style="font-weight: normal; color: #64748b;">(cm)</span></label>
-                <input type="number" step="0.1" id="pemeriksaan_lp" class="form-control" inputmode="decimal" placeholder="Contoh: 81">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="pemeriksaan_imt">IMT & Status</label>
-                <div style="display: flex; gap: 6px; align-items: center;">
-                  <input type="text" id="pemeriksaan_imt" class="form-control" placeholder="Otomatis" readonly style="background: #f1f5f9; font-weight: 700; width: 85px;">
-                  <span id="pemeriksaan_imt_badge" class="badge badge-slate" style="font-size: 10.5px; font-weight: 700; padding: 4px 8px; flex: 1; text-align: center;">-</span>
-                </div>
-              </div>
-            </div>
+          <div id="periksaCkgDynamicFormsContainer" class="ckg-dyn-forms-list">
+            <!-- Di-render otomatis sesuai kategori usia & jenis kelamin pasien -->
           </div>
-
-          <!-- SECTION 2: TANDA VITAL & LAB -->
-          <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
-            <div style="font-size: 13.5px; font-weight: 800; color: #059669; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
-              <i class="bi bi-heart-pulse-fill" style="font-size: 16px;"></i> 2. Tekanan Darah & Pemeriksaan Darah (Lab)
-            </div>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px;">
-              <div class="form-group">
-                <label class="form-label" for="pemeriksaan_td_sistolik">TD Sistolik <span style="font-weight: normal; color: #64748b;">(mmHg)</span></label>
-                <input type="number" id="pemeriksaan_td_sistolik" class="form-control" inputmode="numeric" placeholder="Contoh: 120">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="pemeriksaan_td_diastolik">TD Diastolik <span style="font-weight: normal; color: #64748b;">(mmHg)</span></label>
-                <input type="number" id="pemeriksaan_td_diastolik" class="form-control" inputmode="numeric" placeholder="Contoh: 80">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="pemeriksaan_gds">Gula Darah (GDS) <span style="font-weight: normal; color: #64748b;">(mg/dL)</span></label>
-                <input type="number" id="pemeriksaan_gds" class="form-control" inputmode="numeric" placeholder="Contoh: 110">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="pemeriksaan_kolesterol">Kolesterol <span style="font-weight: normal; color: #64748b;">(mg/dL)</span></label>
-                <input type="number" id="pemeriksaan_kolesterol" class="form-control" inputmode="numeric" placeholder="Contoh: 170">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="pemeriksaan_hb">Hemoglobin (HB) <span style="font-weight: normal; color: #64748b;">(g/dL)</span></label>
-                <input type="number" step="0.1" id="pemeriksaan_hb" class="form-control" inputmode="decimal" placeholder="Contoh: 13.5">
-              </div>
-            </div>
-          </div>
-
-          <!-- SECTION 3: PEMERIKSAAN FISIK & INDERA -->
-          <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
-            <div style="font-size: 13.5px; font-weight: 800; color: #4f46e5; margin-bottom: 12px; display: flex; align-items: center; gap: 6px;">
-              <i class="bi bi-eye-fill" style="font-size: 16px;"></i> 3. Pemeriksaan Fisik & Skrining Indera
-            </div>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
-              <div class="form-group">
-                <label class="form-label" for="pemeriksaan_mata">Pemeriksaan Mata / Penglihatan</label>
-                <select id="pemeriksaan_mata" class="form-control">
-                  <option value="Normal">Normal</option>
-                  <option value="Gangguan Penglihatan">Gangguan Penglihatan</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label class="form-label">Skrining Katarak</label>
-                <div style="display: flex; gap: 16px; align-items: center; height: 38px;">
-                  <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; font-weight: 600;">
-                    <input type="radio" name="pemeriksaan_katarak" id="pemeriksaan_katarak_tidak" value="Tidak" checked> Tidak
-                  </label>
-                  <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; font-weight: 600; color: #dc2626;">
-                    <input type="radio" name="pemeriksaan_katarak" id="pemeriksaan_katarak_ya" value="Ya"> Ya (Katarak)
-                  </label>
-                </div>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="pemeriksaan_telinga">Pemeriksaan Telinga / Pendengaran</label>
-                <select id="pemeriksaan_telinga" class="form-control">
-                  <option value="Normal">Normal</option>
-                  <option value="Gangguan Pendengaran">Gangguan Pendengaran</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="pemeriksaan_gigi">Kesehatan Gigi & Mulut</label>
-                <select id="pemeriksaan_gigi" class="form-control">
-                  <option value="Baik">Baik</option>
-                  <option value="Karies">Karies</option>
-                  <option value="Perlu Perawatan">Perlu Perawatan</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label class="form-label">Kebiasaan Merokok</label>
-                <div style="display: flex; gap: 16px; align-items: center; height: 38px;">
-                  <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; font-weight: 600;">
-                    <input type="radio" name="pemeriksaan_rokok" id="pemeriksaan_rokok_tidak" value="Tidak" checked> Tidak
-                  </label>
-                  <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; font-weight: 600;">
-                    <input type="radio" name="pemeriksaan_rokok" id="pemeriksaan_rokok_ya" value="Ya"> Ya
-                  </label>
-                </div>
-              </div>
-            </div>
-          </div>
-
         </form>
+
+        <!-- Hidden Datalist Container untuk input dropdown -->
+        <div id="periksaCkgDatalistContainer"></div>
       </div>
 
       <!-- Modal Footer -->
-      <div class="modal-footer" style="flex-shrink: 0; padding: 14px 24px; border-top: 1px solid var(--border-color); display: flex; align-items: center; justify-content: flex-end; gap: 10px; background: #ffffff;">
-        <button type="button" class="btn btn-secondary" onclick="closePemeriksaanCkgGratisModal()" style="padding: 8px 20px; font-weight: 700; border-radius: 8px;">
-          Batal
-        </button>
-        <button type="button" class="btn btn-primary" onclick="savePemeriksaanCkgGratis()" style="padding: 8px 22px; font-weight: 700; border-radius: 8px; background: #0284c7; color: white; border: none; box-shadow: 0 2px 8px rgba(2,132,199,0.3);">
-          <i class="bi bi-check-circle-fill"></i> Simpan Hasil Pemeriksaan
-        </button>
+      <div class="modal-footer ckg-dyn-modal-footer">
+        <div id="periksaFooterSummary" class="ckg-dyn-footer-summary">
+          <i class="bi bi-shield-check" style="color: #059669;"></i> Jawaban tersinkron otomatis ke kolom Bot ENCO
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <button type="button" class="btn btn-secondary" onclick="closePemeriksaanCkgGratisModal()" style="padding: 8px 20px; font-weight: 700; border-radius: 8px;">
+            Batal
+          </button>
+          <button type="button" class="btn btn-primary" onclick="savePemeriksaanCkgGratis()" style="padding: 8px 22px; font-weight: 700; border-radius: 8px; background: #0284c7; color: white; border: none; box-shadow: 0 2px 8px rgba(2,132,199,0.3);">
+            <i class="bi bi-check-circle-fill"></i> Simpan Hasil Pemeriksaan
+          </button>
+        </div>
       </div>
 
     </div>
@@ -7985,7 +7953,8 @@
   <script src="js/modules/admin.js?v=6.0"></script>
   <script src="js/modules/wilayah.js?v=6.0"></script>
   <script src="js/modules/simpus.js?v=6.0"></script>
-  <script src="js/modules/ckg-gratis.js?v=6.0"></script>
+  <script src="js/modules/ckg-form-schema.js?v=1.0"></script>
+  <script src="js/modules/ckg-gratis.js?v=6.1"></script>
   <script src="js/modules/sekolah.js?v=6.0"></script>
   <script src="js/modules/enco.js?v=6.0"></script>
   <script src="js/modules/laporan-program.js?v=1.1"></script>
