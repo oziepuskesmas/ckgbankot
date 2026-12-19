@@ -3368,22 +3368,9 @@ ${rawText}`;
         try { await env.DB.prepare("ALTER TABLE enco_pasien ADD COLUMN kelurahan TEXT DEFAULT ''").run(); } catch (_) { }
         try { await env.DB.prepare("ALTER TABLE enco_pasien ADD COLUMN alamat TEXT DEFAULT ''").run(); } catch (_) { }
 
-        // Bersihkan data ganda yang sudah ada sebelumnya berdasarkan NIK
-        try {
-          await env.DB.prepare(`
-            DELETE FROM enco_pasien 
-            WHERE ctid NOT IN (
-              SELECT MAX(ctid) FROM enco_pasien GROUP BY TRIM(nik)
-            )
-          `).run();
-        } catch (_) { }
-
-        // Hapus data bernama 'Pasien' (anomali fallback) agar tidak muncul di web ckgbankot
-        try {
-          await env.DB.prepare("DELETE FROM enco_pasien WHERE TRIM(LOWER(COALESCE(nama, ''))) = 'pasien'").run();
-        } catch (_) { }
-
-        // Buat UNIQUE Index pada kolom NIK agar tidak pernah ada data ganda
+        // NOTE: Jangan jalankan DELETE dedup / cleanup pada setiap request karena menyebabkan
+        // full-table scan & lock contention pada enco_pasien (timeout / error saat load Bank Data).
+        // Deduplikasi & filter nama 'pasien' sudah ditangani oleh UNIQUE(nik) dan POST /api/enco/sync-pasien.
         try {
           await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_enco_pasien_nik_unique ON enco_pasien(nik)").run();
         } catch (_) { }
@@ -3494,7 +3481,8 @@ ${rawText}`;
           const uniqueMap = new Map();
           for (const item of list) {
             const cleanNik = String(item.nik || '').replace(/\D/g, '').trim() || String(item.nik || '').trim();
-            if (!cleanNik) continue;
+            const cleanNama = String(item.nama || '').trim().toLowerCase();
+            if (!cleanNik || cleanNama === 'pasien') continue;
             if (uniqueMap.has(cleanNik)) {
               const prev = uniqueMap.get(cleanNik);
               uniqueMap.set(cleanNik, { ...prev, ...item, nik: cleanNik });
@@ -3635,8 +3623,11 @@ ${rawText}`;
             return new Response(JSON.stringify({ success: false, found: false, error: 'Parameter NIK dibutuhkan' }), { headers: corsHeaders });
           }
 
-          // 1. Cek di tabel enco_pasien (Bank Data Rekam Pasien ASIK)
-          let patient = await env.DB.prepare('SELECT * FROM enco_pasien WHERE TRIM(nik) = ? ORDER BY updated_at DESC, created_at DESC LIMIT 1').bind(rawNik).first();
+          // 1. Cek di tabel enco_pasien (utamakan exact index lookup pada kolom nik)
+          let patient = await env.DB.prepare('SELECT * FROM enco_pasien WHERE nik = ? LIMIT 1').bind(rawNik).first();
+          if (!patient) {
+            patient = await env.DB.prepare('SELECT * FROM enco_pasien WHERE TRIM(nik) = ? ORDER BY updated_at DESC, created_at DESC LIMIT 1').bind(rawNik).first();
+          }
 
           // 2. Fallback: Cek di ckg_gratis_records atau records jika belum ada di enco_pasien
           if (!patient) {
@@ -3680,15 +3671,18 @@ ${rawText}`;
       // 5. GET /api/enco/records (Data Pasien ENCO untuk Tampilan Web ckgbankot)
       if (url.pathname === '/api/enco/records' && request.method === 'GET') {
         try {
-          const search = url.searchParams.get('search') || '';
+          const search = (url.searchParams.get('search') || '').trim();
           const statusPendaftaran = url.searchParams.get('status_pendaftaran') || '';
           const statusPelayanan = url.searchParams.get('status_pelayanan') || '';
           const petugas = url.searchParams.get('petugas') || '';
           const tanggal = url.searchParams.get('tanggal') || '';
-          const limit = parseInt(url.searchParams.get('limit') || '50', 10);
-          const offset = parseInt(url.searchParams.get('offset') || '0', 10);
+          const includeRaw = url.searchParams.get('include_raw') === '1';
+          const rawLimit = parseInt(url.searchParams.get('limit') || '50', 10);
+          const rawOffset = parseInt(url.searchParams.get('offset') || '0', 10);
+          const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 10000) : 50;
+          const offset = Number.isFinite(rawOffset) ? Math.max(rawOffset, 0) : 0;
 
-          let whereClause = "WHERE TRIM(LOWER(COALESCE(nama, ''))) != 'pasien'";
+          let whereClause = "WHERE COALESCE(LOWER(TRIM(nama)), '') != 'pasien'";
           const params = [];
 
           if (search) {
@@ -3716,9 +3710,17 @@ ${rawText}`;
           const countRes = await env.DB.prepare(`SELECT COUNT(*) as total FROM enco_pasien ${whereClause}`).bind(...params).first();
           const total = countRes ? Number(countRes.total) : 0;
 
+          // Hindari membaca blob raw_details yang besar pada list view kecuali diminta eksplisit (?include_raw=1)
+          const selectCols = includeRaw
+            ? '*'
+            : `id, nik, nama, tanggal_lahir, jenis_kelamin, status_pernikahan, pekerjaan,
+               provinsi, kab_kota, kecamatan, kelurahan, alamat, no_tiket, kategori,
+               status_pendaftaran, status_pelayanan, tanggal_daftar, tanggal_pelayanan,
+               petugas_enco, faskes, created_at, updated_at`;
+
           const dataParams = [...params, limit, offset];
           const { results } = await env.DB.prepare(`
-            SELECT * FROM enco_pasien
+            SELECT ${selectCols} FROM enco_pasien
             ${whereClause}
             ORDER BY updated_at DESC, created_at DESC
             LIMIT ? OFFSET ?
@@ -3758,38 +3760,45 @@ ${rawText}`;
         }
       }
 
-      // 7. GET /api/enco/stats (Statistik Ringkasan ENCO)
+      // 7. GET /api/enco/stats (Statistik Ringkasan ENCO - 1x scan enco_pasien)
       if (url.pathname === '/api/enco/stats' && request.method === 'GET') {
         try {
-          const notPasienFilter = "TRIM(LOWER(COALESCE(nama, ''))) != 'pasien'";
-          const agg = await env.DB.prepare(`
-            SELECT
-              COUNT(*) AS total_pasien,
-              COUNT(*) FILTER (WHERE status_pendaftaran LIKE '%Terdaftar%') AS total_terdaftar,
-              COUNT(*) FILTER (WHERE status_pelayanan = 'Selesai Pelayanan') AS total_selesai_layanan
-            FROM enco_pasien
-            WHERE ${notPasienFilter}
-          `).first();
-          const totalLogs = await env.DB.prepare('SELECT COUNT(*) as c FROM enco_logs').first();
-          const lastLog = await env.DB.prepare('SELECT petugas, created_at FROM enco_logs ORDER BY created_at DESC LIMIT 1').first();
           const catRows = await env.DB.prepare(`
-            SELECT COALESCE(NULLIF(TRIM(kategori), ''), 'Umum') as kategori, COUNT(*) as count
+            SELECT
+              COALESCE(NULLIF(TRIM(kategori), ''), 'Umum') AS kategori,
+              COUNT(*) AS count,
+              COUNT(*) FILTER (WHERE status_pendaftaran LIKE '%Terdaftar%') AS count_terdaftar,
+              COUNT(*) FILTER (WHERE status_pelayanan = 'Selesai Pelayanan') AS count_selesai_layanan
             FROM enco_pasien
-            WHERE ${notPasienFilter}
+            WHERE COALESCE(LOWER(TRIM(nama)), '') != 'pasien'
             GROUP BY COALESCE(NULLIF(TRIM(kategori), ''), 'Umum')
             ORDER BY count DESC
           `).all();
 
+          const categories = (catRows?.results || []).map(r => ({
+            kategori: r.kategori,
+            count: Number(r.count || 0),
+            count_terdaftar: Number(r.count_terdaftar || 0),
+            count_selesai_layanan: Number(r.count_selesai_layanan || 0)
+          }));
+
+          const totalPasien = categories.reduce((sum, r) => sum + r.count, 0);
+          const totalTerdaftar = categories.reduce((sum, r) => sum + r.count_terdaftar, 0);
+          const totalSelesaiLayanan = categories.reduce((sum, r) => sum + r.count_selesai_layanan, 0);
+
+          const totalLogs = await env.DB.prepare('SELECT COUNT(*) as c FROM enco_logs').first();
+          const lastLog = await env.DB.prepare('SELECT petugas, created_at FROM enco_logs ORDER BY created_at DESC LIMIT 1').first();
+
           return new Response(JSON.stringify({
             success: true,
             stats: {
-              total_pasien: Number(agg?.total_pasien || 0),
-              total_terdaftar: Number(agg?.total_terdaftar || 0),
-              total_selesai_layanan: Number(agg?.total_selesai_layanan || 0),
+              total_pasien: totalPasien,
+              total_terdaftar: totalTerdaftar,
+              total_selesai_layanan: totalSelesaiLayanan,
               total_logs: Number(totalLogs?.c || 0),
               last_petugas: lastLog?.petugas || '-',
               last_active: lastLog?.created_at || '-',
-              categories: (catRows?.results || []).map(r => ({ ...r, count: Number(r.count || 0) }))
+              categories: categories.map(({ kategori, count }) => ({ kategori, count }))
             }
           }), { headers: corsHeaders });
         } catch (err) {

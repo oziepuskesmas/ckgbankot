@@ -533,10 +533,27 @@ function switchEncoSubTab(tab) {
   }
 }
 
+async function safeParseEncoJson(res) {
+  const rawText = await res.text();
+  if (!res.ok) {
+    let serverMsg = '';
+    try {
+      const parsed = JSON.parse(rawText);
+      serverMsg = parsed?.error || parsed?.message || '';
+    } catch (_) { }
+    throw new Error(serverMsg || `Server merespons HTTP ${res.status}${res.status === 504 ? ' (Timeout)' : ''}`);
+  }
+  try {
+    return JSON.parse(rawText);
+  } catch (_) {
+    throw new Error(`Respons server tidak valid (HTTP ${res.status})`);
+  }
+}
+
 async function loadEncoStats() {
   try {
     const res = await fetch('/api/enco/stats');
-    const data = await res.json();
+    const data = await safeParseEncoJson(res);
     if (data.success && data.stats) {
       const s = data.stats;
       const elTotal = document.getElementById('statEncoTotal');
@@ -617,19 +634,28 @@ async function loadEncoRecords(offset = 0) {
   if (sPetugas) params.append('petugas', sPetugas);
   if (sTanggal) params.append('tanggal', sTanggal);
 
+  if (encoState.recordsAbortCtrl) {
+    try { encoState.recordsAbortCtrl.abort(); } catch (_) { }
+  }
+  const abortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  encoState.recordsAbortCtrl = abortCtrl;
+
   try {
-    const res = await fetch(`/api/enco/records?${params.toString()}`);
-    const data = await res.json();
+    const res = await fetch(`/api/enco/records?${params.toString()}`, abortCtrl ? { signal: abortCtrl.signal } : undefined);
+    const data = await safeParseEncoJson(res);
     if (!data.success) throw new Error(data.error || 'Gagal mengambil data');
+
+    if (encoState.recordsAbortCtrl !== abortCtrl) return;
 
     encoState.totalRecords = data.total || 0;
     encoState.cachedRecords = data.data || [];
     renderEncoRecordsTable(encoState.cachedRecords, offset);
     updateEncoPagination(offset, data.data.length, data.total);
   } catch (err) {
+    if (err && err.name === 'AbortError') return;
     console.error('Failed to fetch ENCO records:', err);
     if (tbody) {
-      tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding: 24px; color: #dc2626;"><i class="bi bi-exclamation-triangle"></i> Gagal memuat data: ${err.message}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="12" style="text-align:center; padding: 24px; color: #dc2626;"><i class="bi bi-exclamation-triangle"></i> Gagal memuat data: ${escapeHtml(err.message || 'Kesalahan jaringan')} <button type="button" class="btn btn-sm btn-secondary" style="margin-left:8px;" onclick="loadEncoRecords(${offset})"><i class="bi bi-arrow-clockwise"></i> Coba Lagi</button></td></tr>`;
     }
   }
 }
@@ -1203,7 +1229,7 @@ async function exportEncoToExcel() {
   showLoadingOverlay('Mengekspor Data ENCO...', 'Mengambil seluruh rekam pasien dari database...');
   try {
     const res = await fetch('/api/enco/records?limit=10000&offset=0');
-    const data = await res.json();
+    const data = await safeParseEncoJson(res);
     hideLoadingOverlay();
 
     if (!data.success || !data.data || data.data.length === 0) {

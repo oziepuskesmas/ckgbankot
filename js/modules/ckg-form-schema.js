@@ -138,7 +138,10 @@
       title: 'Penilaian Warna Kulit dan Warna Tinja (14-28 hari)',
       source: 'Nakes',
       questions: [
-        q('PPM00000212', 'Tanggal Pemeriksaan (cth: 05122025)', 'number', true, { placeholder: 'TanggalBulanTahun / DDMMYYYY' }),
+        q('PPM00000212', 'Tanggal Pemeriksaan', 'date', true, {
+          dateFormat: 'ddmmyyyy',
+          hint: 'Pilih dari kalender — otomatis tersimpan dalam format Portal Sehat Indonesiaku (DDMMYYYY, cth: 05122025).'
+        }),
         q('PPM00000737', 'Berapa Hasil Kramer pada Bayi Kuning?', 'dropdown', true, { placeholder: 'Pilih atau ketik hasil Kramer' }),
         q('PPM00000703', 'Berapa hasil derajat penilaian warna tinja bayi?', 'dropdown', true, { placeholder: 'Pilih atau ketik derajat warna tinja' })
       ]
@@ -1842,6 +1845,39 @@
     return { imt: imtStr, label: 'Obesitas', badge: 'badge-rose' };
   }
 
+  function ckgDateValueToIso(val) {
+    const s = String(val || '').trim();
+    if (!s) return '';
+    // Format ISO YYYY-MM-DD
+    const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+    // Format DDMMYYYY (8 digit tanpa pemisah, standar Portal Sehat Indonesiaku)
+    const ddmmyyyy = s.match(/^(\d{2})(\d{2})(\d{4})$/);
+    if (ddmmyyyy) return `${ddmmyyyy[3]}-${ddmmyyyy[2]}-${ddmmyyyy[1]}`;
+    // Format DD/MM/YYYY atau DD-MM-YYYY
+    const sepMatch = s.match(/^(\d{2})[\/\-](\d{2})[\/\-](\d{4})$/);
+    if (sepMatch) return `${sepMatch[3]}-${sepMatch[2]}-${sepMatch[1]}`;
+    return '';
+  }
+
+  function ckgIsoToDateFormat(isoVal, dateFormat = 'iso') {
+    const s = String(isoVal || '').trim();
+    if (!s) return '';
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return s;
+    if (dateFormat === 'ddmmyyyy') return `${m[3]}${m[2]}${m[1]}`;
+    return s;
+  }
+
+  function formatCkgDateDisplay(val) {
+    const iso = ckgDateValueToIso(val);
+    if (!iso) return String(val || '');
+    const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return String(val || '');
+    const pretty = `${m[3]}-${m[2]}-${m[1]}`;
+    return val && val !== pretty && val !== iso ? `${pretty} (${val})` : pretty;
+  }
+
   // Export global
   global.CKG_FORM_PROFILES = CKG_FORM_PROFILES;
   global.CKG_DROPDOWN_SUGGESTIONS = CKG_DROPDOWN_SUGGESTIONS;
@@ -1853,5 +1889,8 @@
   global.getImtStatusInfo = getImtStatusInfo;
   global.computeExactAgeCkg = computeExactAge;
   global.normalizeGenderCodeCkg = normalizeGenderCode;
+  global.ckgDateValueToIso = ckgDateValueToIso;
+  global.ckgIsoToDateFormat = ckgIsoToDateFormat;
+  global.formatCkgDateDisplay = formatCkgDateDisplay;
 
 })(typeof window !== 'undefined' ? window : globalThis);

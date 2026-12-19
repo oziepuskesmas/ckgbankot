@@ -3297,6 +3297,16 @@ function renderDynamicCkgForms() {
           <div class="ckg-dyn-radio-group">${pills}</div>
           ${isAns ? `<button type="button" class="ckg-dyn-clear-btn" style="margin-top: 5px;" onclick="onCkgAnswerChange('${safeCode}', '')"><i class="bi bi-x-circle"></i> Kosongkan jawaban</button>` : ''}
         `;
+      } else if (item.type === 'date') {
+        const fmt = item.dateFormat || 'iso';
+        const isoVal = (typeof ckgDateValueToIso === 'function') ? ckgDateValueToIso(currentVal) : currentVal;
+        controlHtml = `
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <input type="date" class="form-control ckg-dyn-input" style="max-width: 240px; cursor: pointer;" data-ppm-code="${safeCode}" data-date-format="${escapeAttr(fmt)}" value="${escapeAttr(isoVal)}" onclick="if (typeof this.showPicker === 'function') { try { this.showPicker(); } catch (_) {} }" onchange="onCkgDateChange('${safeCode}', this.value, '${escapeAttr(fmt)}')">
+            ${(isAns && fmt === 'ddmmyyyy') ? `<span class="badge" data-date-preview="${safeCode}" style="background:#e0f2fe;color:#0369a1;font-family:monospace;font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;">Format Portal: ${escapeHtml(currentVal)}</span>` : `<span class="badge" data-date-preview="${safeCode}" style="display:none;background:#e0f2fe;color:#0369a1;font-family:monospace;font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;"></span>`}
+            ${isAns ? `<button type="button" class="ckg-dyn-clear-btn" title="Hapus tanggal" onclick="onCkgDateChange('${safeCode}', '', '${escapeAttr(fmt)}')"><i class="bi bi-x-circle"></i> Hapus</button>` : ''}
+          </div>
+        `;
       } else if (item.type === 'number') {
         const stepAttr = item.step ? `step="${escapeAttr(item.step)}"` : 'step="any"';
         controlHtml = `
@@ -3353,6 +3363,38 @@ function renderDynamicCkgForms() {
       </div>
     `;
   }).join('');
+}
+
+function onCkgDateChange(ppmCode, isoValue, dateFormat = 'iso') {
+  const isoStr = String(isoValue || '').trim();
+  const storedVal = (isoStr && typeof ckgIsoToDateFormat === 'function')
+    ? ckgIsoToDateFormat(isoStr, dateFormat)
+    : isoStr;
+
+  if (storedVal === '') delete currentCkgFormAnswers[ppmCode];
+  else currentCkgFormAnswers[ppmCode] = storedVal;
+
+  document.querySelectorAll(`input[type="date"][data-ppm-code="${ppmCode}"]`).forEach(el => {
+    el.value = isoStr;
+  });
+
+  document.querySelectorAll(`[data-date-preview="${ppmCode}"]`).forEach(badge => {
+    if (storedVal && dateFormat === 'ddmmyyyy') {
+      badge.textContent = `Format Portal: ${storedVal}`;
+      badge.style.display = 'inline-flex';
+    } else {
+      badge.style.display = 'none';
+    }
+  });
+
+  document.querySelectorAll(`[data-q-ppm="${ppmCode}"]`).forEach(row => {
+    row.classList.toggle('is-answered', storedVal !== '');
+  });
+
+  if (!storedVal) {
+    renderDynamicCkgForms();
+  }
+  updateCkgProgressUI();
 }
 
 function onCkgAnswerChange(ppmCode, value, isTyping = false) {
@@ -4716,12 +4758,18 @@ function viewDetailModal(id, source = 'records') {
         const sectionsHtml = (prof.forms || []).map(f => {
           const answeredItems = f.questions.filter(item => r.pemeriksaan_detail[item.code] !== undefined && String(r.pemeriksaan_detail[item.code]).trim() !== '');
           if (answeredItems.length === 0) return '';
-          const rows = answeredItems.map(item => `
+          const rows = answeredItems.map(item => {
+            const rawVal = String(r.pemeriksaan_detail[item.code]);
+            const displayVal = (item.type === 'date' && typeof formatCkgDateDisplay === 'function')
+              ? formatCkgDateDisplay(rawVal)
+              : rawVal;
+            return `
             <div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed #e2e8f0;font-size:11.5px;">
               <span style="color:#334155;"><span style="font-family:monospace;font-size:10px;background:#e2e8f0;padding:1px 4px;border-radius:4px;margin-right:4px;">${escapeHtml(item.code)}</span>${escapeHtml(item.label)}</span>
-              <strong style="color:#0f172a;text-align:right;flex-shrink:0;max-width:45%;">${escapeHtml(String(r.pemeriksaan_detail[item.code]))}</strong>
+              <strong style="color:#0f172a;text-align:right;flex-shrink:0;max-width:45%;">${escapeHtml(displayVal)}</strong>
             </div>
-          `).join('');
+          `;
+          }).join('');
           return `
             <div style="margin-top:8px;">
               <div style="font-size:11.5px;font-weight:800;color:#0369a1;margin-bottom:3px;">${escapeHtml(f.title)} <span style="font-weight:600;color:#64748b;">(${escapeHtml(f.source)})</span></div>
