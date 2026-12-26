@@ -9208,7 +9208,8 @@ async function editNikSiswaModal(siswaId) {
           Masukkan NIK Baru (Tepat 16 Digit Angka):
         </label>
         <input id="swalInputEditNik" class="swal2-input" value="${escapeHtml(currentNikRaw)}" placeholder="Contoh: 3204123456780001" maxlength="16" style="width: 100%; margin: 0; font-family: monospace; font-size: 15px; font-weight: 700; letter-spacing: 1px;" oninput="
-          this.value = this.value.replace(/\\D/g, '');
+          const cleanedNik = this.value.replace(/\\D/g, '');
+          if (this.value !== cleanedNik) this.value = cleanedNik;
           const cnt = document.getElementById('swalNikDigitCounter');
           if (cnt) {
             cnt.textContent = this.value.length + '/16 digit';

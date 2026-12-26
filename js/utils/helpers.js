@@ -410,34 +410,44 @@ window.updateThemeToggleUI = updateThemeToggleUI;
     '.combobox-dropdown-panel', '.swal2-popup', '.auto-uppercase'
   ].join(', ');
 
-  function applyUppercase(el) {
-    if (!el || !el.tagName) return;
+  function shouldUppercase(el) {
+    if (!el || !el.tagName) return false;
     const tag = el.tagName.toUpperCase();
-    if (tag !== 'INPUT' && tag !== 'TEXTAREA') return;
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA') return false;
 
     const type = (el.type || 'text').toLowerCase();
-    if (EXCLUDED_TYPES.has(type)) return;
+    if (EXCLUDED_TYPES.has(type)) return false;
+
+    // Jangan ubah input pencarian / dropdown form pemeriksaan dinamis CKG atau yang opt-out
+    if (el.dataset && el.dataset.noUppercase === 'true') return false;
+    if (el.classList.contains('ckg-dyn-input') || el.classList.contains('ckg-dyn-search-input')) return false;
+    if (el.closest && el.closest('#pemeriksaanCkgGratisModalOverlay')) return false;
 
     // Cek apakah elemen ada di dalam kontainer CKG/Sekolah atau cocok dengan ID target
     const isInsideTarget = TARGET_IDS.has(el.id) || el.classList.contains('auto-uppercase') || (el.closest && el.closest(TARGET_CONTAINERS_SELECTOR));
-    if (!isInsideTarget) {
-      // Periksa juga apakah view aktif saat ini adalah ckg-gratis atau sekolah
-      const activeView = document.querySelector('.view-panel.active');
-      const activeViewId = activeView ? activeView.id : '';
-      if (activeViewId !== 'view-ckg-gratis' && activeViewId !== 'view-sekolah' && activeViewId !== 'view-data-records') {
-        return;
-      }
-    }
+    if (isInsideTarget) return true;
+
+    // Periksa juga apakah view aktif saat ini adalah ckg-gratis atau sekolah
+    const activeView = document.querySelector('.view-panel.active');
+    const activeViewId = activeView ? activeView.id : '';
+    return activeViewId === 'view-ckg-gratis' || activeViewId === 'view-sekolah' || activeViewId === 'view-data-records';
+  }
+
+  function applyUppercase(el, e) {
+    // Jangan pernah memodifikasi el.value saat keyboard/IME sedang composing (mencegah kata hilang saat tekan spasi di HP/Gboard)
+    if (e && (e.isComposing || e.keyCode === 229)) return;
+    if (!shouldUppercase(el)) return;
 
     const origVal = el.value;
     if (typeof origVal !== 'string' || !origVal) return;
 
     const upperVal = origVal.toUpperCase();
     if (origVal !== upperVal) {
-      const start = el.selectionStart;
-      const end = el.selectionEnd;
+      const isFocused = (document.activeElement === el);
+      const start = isFocused ? el.selectionStart : null;
+      const end = isFocused ? el.selectionEnd : null;
       el.value = upperVal;
-      if (typeof start === 'number' && typeof end === 'number') {
+      if (isFocused && typeof start === 'number' && typeof end === 'number') {
         try {
           el.setSelectionRange(start, end);
         } catch (_) {}
@@ -445,18 +455,24 @@ window.updateThemeToggleUI = updateThemeToggleUI;
     }
   }
 
-  // Tangkap event input secara capturing agar dieksekusi sebelum handler lain
-  document.addEventListener('input', function(e) {
-    applyUppercase(e.target);
+  // JANGAN mutasi el.value pada event 'input' atau 'keyup' karena merusak buffer IME/Gboard
+  // sehingga kata yang sedang diketik hilang ketika menekan spasi.
+  // Tampilan kapital real-time sudah ditangani CSS text-transform: uppercase,
+  // dan nilai sebenarnya dinormalisasi aman saat blur, change, dan submit.
+  document.addEventListener('blur', function(e) {
+    applyUppercase(e.target, e);
   }, true);
 
-  // Tangkap juga change dan keyup untuk mengantisipasi autofill dan navigasi keyboard
   document.addEventListener('change', function(e) {
-    applyUppercase(e.target);
+    applyUppercase(e.target, e);
   }, true);
 
-  document.addEventListener('keyup', function(e) {
-    applyUppercase(e.target);
+  document.addEventListener('submit', function(e) {
+    const form = e.target;
+    if (!form || !form.querySelectorAll) return;
+    form.querySelectorAll('input, textarea').forEach(el => {
+      applyUppercase(el, null);
+    });
   }, true);
 
   window.applyUppercaseToElement = applyUppercase;

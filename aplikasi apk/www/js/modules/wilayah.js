@@ -530,9 +530,12 @@ async function triggerManualWilayahInput(selectId, tier, prefillValue = '') {
       const inp = Swal.getInput();
       if (inp) {
         inp.style.textTransform = 'uppercase';
-        inp.addEventListener('input', () => {
-          inp.value = inp.value.toUpperCase();
-        });
+        const normalizeUpper = () => {
+          const upper = inp.value.toUpperCase();
+          if (inp.value !== upper) inp.value = upper;
+        };
+        inp.addEventListener('blur', normalizeUpper);
+        inp.addEventListener('change', normalizeUpper);
       }
     },
     inputValidator: (val) => {

@@ -1015,7 +1015,7 @@ function setupEventListeners() {
     nikInput.addEventListener('input', () => {
       nikInput.dataset.fromBankData = '0';
       const val = nikInput.value.replace(/\D/g, '').slice(0, 16);
-      nikInput.value = val; // strip non-digits and cap at exactly 16
+      if (nikInput.value !== val) nikInput.value = val; // strip non-digits and cap at exactly 16
 
       const countSpan = document.getElementById('nikCharCount');
       const helpText = document.getElementById('nikHelpText');
@@ -1070,7 +1070,7 @@ function setupEventListeners() {
   if (nikWaliInput) {
     nikWaliInput.addEventListener('input', () => {
       const val = nikWaliInput.value.replace(/\D/g, '').slice(0, 16);
-      nikWaliInput.value = val; // strip non-digits and cap at 16
+      if (nikWaliInput.value !== val) nikWaliInput.value = val; // strip non-digits and cap at 16
       const counter = document.getElementById('nikWaliCounter');
       const helpWali = document.getElementById('nikWaliHelpText');
       if (counter) {
